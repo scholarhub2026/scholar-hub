@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../app'
+import Auth from '../models/Auth'
 import { seedUser, seedStudent, bearer } from './helpers'
 import jwt from 'jsonwebtoken'
 
@@ -120,6 +121,52 @@ describe('Auth flow', () => {
     it('rejects a missing refresh token', async () => {
       const res = await request(app).post('/api/auth/refresh').send({})
       expect(res.status).toBe(401)
+    })
+  })
+
+  describe('PUT /api/auth/:id (account update)', () => {
+    const put = (path: string, token: string, body: object) =>
+      request(app).put(`/api/auth/${path}`).set('Authorization', token).send(body)
+    const newPass = { password: 'Changed123', confirmPassword: 'Changed123' }
+
+    it('lets a user change their own password and log in with it', async () => {
+      const student = await seedStudent()
+      expect((await put(student.id, student.token, newPass)).status).toBe(200)
+      const login = await request(app).post('/api/auth/login')
+        .send({ email: student.user.email, password: newPass.password })
+      expect(login.status).toBe(201)
+    })
+
+    it('blocks changing another account’s password or push devices', async () => {
+      const student = await seedStudent()
+      const admin = await seedUser({ role: 'ADMIN' })
+      expect((await put(admin.id, student.token, newPass)).status).toBe(403)
+      expect((await put(`fcm-token/${admin.id}`, student.token, { token: 'spy' })).status).toBe(403)
+      const saved = await Auth.findById(admin.id).lean()
+      expect(saved?.password).toBe(admin.user.password)
+      expect(saved?.fcmTokens).toEqual([])
+    })
+
+    it('never changes privileged fields', async () => {
+      const student = await seedStudent()
+      const res = await put(student.id, student.token, { firstName: 'New', role: 'ADMIN', rewardBalance: 999 })
+      expect(res.status).toBe(200)
+      expect(await Auth.findById(student.id).lean())
+        .toMatchObject({ firstName: 'New', role: 'STUDENT', rewardBalance: 0 })
+      expect((await put(student.id, student.token, { role: 'ADMIN' })).status).toBe(400)
+    })
+
+    it('requires re-verification after an email change', async () => {
+      const student = await seedStudent()
+      expect((await put(student.id, student.token, { email: 'moved@test.com' })).status).toBe(200)
+      const saved = await Auth.findById(student.id).lean()
+      expect(saved).toMatchObject({ email: 'moved@test.com', emailVerified: false })
+      expect(saved?.emailVerificationOTP).toBeTruthy()
+    })
+
+    it('still lets a user register their own device for notifications', async () => {
+      const student = await seedStudent()
+      expect((await put(`fcm-token/${student.id}`, student.token, { token: 'mine' })).status).toBe(200)
     })
   })
 })

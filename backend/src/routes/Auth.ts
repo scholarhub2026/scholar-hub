@@ -10,7 +10,7 @@ import {
   updateUserController,
   verifyEmailOTPController,
 } from '../controllers/Auth'
-import { requireAuth } from '../middleware/auth'
+import { requireAuth, requireSelfOrAdmin } from '../middleware/auth'
 
 export const AuthRouter = Router()
 
@@ -22,9 +22,9 @@ AuthRouter.post('/refresh', refreshAccessTokenController)
 AuthRouter.post('/verify/:id', verifyEmailOTPController)
 
 // Authenticated account actions
-AuthRouter.put('/fcm-token/:id', requireAuth, registerFcmTokenController)
-AuthRouter.delete('/fcm-token/:id', requireAuth, removeFcmTokenController)
-AuthRouter.put('/:id', requireAuth, updateUserController)
+AuthRouter.put('/fcm-token/:id', requireAuth, requireSelfOrAdmin, registerFcmTokenController)
+AuthRouter.delete('/fcm-token/:id', requireAuth, requireSelfOrAdmin, removeFcmTokenController)
+AuthRouter.put('/:id', requireAuth, requireSelfOrAdmin, updateUserController)
 
 
 

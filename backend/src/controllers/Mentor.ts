@@ -40,6 +40,38 @@ const PUBLIC_MENTOR_FIELDS = [
 const SECRET_MENTOR_FIELDS =
   '-password -emailVerified -admin_approve -emailVerificationOTP -otpExpiry -fcmTokens'
 
+/**
+ * Profile fields a mentor may change on their own account (admins too). Anything
+ * else in the payload is ignored, not rejected: the web form posts back the whole
+ * record it loaded. Role, password, rating, rewards etc. must never be added.
+ */
+const EDITABLE_MENTOR_FIELDS = [
+  'firstName',
+  'lastName',
+  'email',
+  'phoneNumber',
+  'gender',
+  'location',
+  'experience',
+  'education_qualification',
+  'additional_details',
+  'message',
+  'profile_pic',
+  'id_proof',
+  'payment_details',
+  'selected_class',
+  'weekly_availability',
+  'is_available',
+  'is_first_login',
+  'completed_profile',
+]
+
+/** Decides whose rates are billed, so only an admin may switch it. */
+const ADMIN_EDITABLE_MENTOR_FIELDS = [
+  ...EDITABLE_MENTOR_FIELDS,
+  'custom_fee_enabled',
+]
+
 interface WeeklySlotInput {
   _id?: string
   dayOfWeek: number
@@ -90,6 +122,11 @@ function validateWeeklyAvailability(slots: unknown): string | null {
   return null
 }
 
+/**
+ * POST /api/mentor  (public)
+ * "Become a mentor" application. Anyone can call this, so only the form's own
+ * fields are used and the account always starts as an unapproved mentor.
+ */
 export const createMentor = catchAsync(async (req: Request, res: Response) => {
   const requiredFields = ['email', 'name', 'phone', 'place', 'message']
   const validationError = validateRequiredFeilds(req.body, requiredFields)
@@ -97,12 +134,20 @@ export const createMentor = catchAsync(async (req: Request, res: Response) => {
   if (validationError) {
     return res.status(400).json({ message: validationError })
   }
-  const email = String(req.body.email).toLowerCase().trim()
-  const { phone } = req.body
+  // Coerce to strings so a crafted object can't reach the query below.
+  const text = (value: unknown) => String(value ?? '').trim()
+  const email = text(req.body.email).toLowerCase()
+  const phone = text(req.body.phone)
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ message: 'Please enter a valid email address' })
+  }
 
   const mentorData = {
-    ...req.body,
     email,
+    phoneNumber: phone,
+    firstName: text(req.body.firstName) || text(req.body.name),
+    message: text(req.body.message),
     role: 'TUTOR',
     password: await generatePass(),
     admin_approve: false,
@@ -118,7 +163,7 @@ export const createMentor = catchAsync(async (req: Request, res: Response) => {
         'User already exists with this email or phone number please contact admin',
     })
   }
-  const newMentor = await new AuthModal(mentorData).save()
+  await new AuthModal(mentorData).save()
 
   return res.status(201).json({
     message: 'Form Submitted Successfully',
@@ -347,8 +392,12 @@ export const updateMentor = catchAsync(async (req: Request, res: Response) => {
     return res.status(400).json({ message: "Invalid Id" });
   }
 
-  // ✅ Initialize payload
+  // ✅ Initialize payload — only allowed fields that were actually sent
+  const isAdmin = (req as AuthedRequest).user?.role === 'ADMIN';
   const payload: Record<string, any> = {};
+  for (const field of isAdmin ? ADMIN_EDITABLE_MENTOR_FIELDS : EDITABLE_MENTOR_FIELDS) {
+    if (req.body[field] !== undefined) payload[field] = req.body[field];
+  }
 
   // On approval we return the generated credentials to the (admin) caller so
   // they can be shared manually when email is unavailable/failed.
@@ -402,19 +451,15 @@ export const updateMentor = catchAsync(async (req: Request, res: Response) => {
   }
 
   // ✅ Always update mentor info (even if email fails)
-  const updatedUser = await AuthModal.findByIdAndUpdate(
-    id,
-    {
-      $set: {
-        ...req.body,
-        ...payload,
-        additional_details: req.body.additional_details,
-        weekly_availability: req.body.weekly_availability,
-        selected_class: req.body.selected_class,
-      },
-    },
+  const updatedUser = await AuthModal.findOneAndUpdate(
+    { _id: id, role: 'TUTOR' },
+    { $set: payload },
     { new: true }
-  );
+  ).select(SECRET_MENTOR_FIELDS);
+
+  if (!updatedUser) {
+    return res.status(404).json({ message: 'Mentor not found' });
+  }
 
   // Tell the mentor (on their device, if signed in) they've been approved.
   if (admin_approve) {

@@ -330,6 +330,9 @@ export const updateUserController = catchAsync(
         .json({ message: 'You do not have the permission to update ' })
     // Check if email or phone number already exists for another user
 
+    let emailOtp: { hash: string; expiry: Date } | undefined
+    let securePass: string | undefined
+
     if (email) {
       const duplicateUser = await AuthModal.findOne({
         _id: { $ne: id },
@@ -345,9 +348,7 @@ export const updateUserController = catchAsync(
           .json({ message: 'The email or phone number already exists' })
       }
       const { otp, otpExpiry } = generateOTP()
-      req.body.emailVerificationOTP = await encryptPassword(otp)
-      req.body.otpExpiry = otpExpiry
-      req.body.emailVerified = false
+      emailOtp = { hash: await encryptPassword(otp), expiry: otpExpiry }
       await sendMail(
         email,
         'Your OTP code from Scholar hub',
@@ -363,14 +364,33 @@ export const updateUserController = catchAsync(
         return res
           .status(401)
           .json({ message: 'Password and confirmPassword want to be same' })
-      const securePass = await encryptPassword(password)
-      req.body.password = securePass
+      securePass = await encryptPassword(password)
+    }
+
+    // Only these fields may be changed here. Never pass req.body through: it
+    // would let a user set their own role, reward balance, approval, etc.
+    const update: Record<string, unknown> = {}
+    for (const field of ['firstName', 'lastName', 'phoneNumber'] as const) {
+      if (req.body[field] !== undefined) update[field] = req.body[field]
+    }
+    if (email) {
+      update.email = email
+      update.emailVerified = false
+      update.emailVerificationOTP = emailOtp?.hash
+      update.otpExpiry = emailOtp?.expiry
+    }
+    if (securePass) update.password = securePass
+
+    if (Object.keys(update).length === 0) {
+      return res.status(400).json({ message: 'No updatable fields provided' })
     }
 
     // Proceed with updating the user
-    const updatedUser = await AuthModal.findByIdAndUpdate(id, req.body, {
-      new: true,
-    })
+    const updatedUser = await AuthModal.findByIdAndUpdate(
+      id,
+      { $set: update },
+      { new: true }
+    )
 
     if (!updatedUser) {
       return res.status(404).json({ message: 'User not found' })

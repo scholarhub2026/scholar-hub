@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../app'
+import Auth from '../models/Auth'
 import { seedAdmin, seedMentor, seedStudent } from './helpers'
 
 const app = createApp()
 
 describe('Mentor flow', () => {
-  describe('POST /api/mentor (admin creates mentor)', () => {
+  describe('POST /api/mentor (public application)', () => {
     it('creates a mentor application', async () => {
       const admin = await seedAdmin()
       const res = await request(app)
@@ -25,13 +26,94 @@ describe('Mentor flow', () => {
       expect(res.status).toBe(400)
     })
 
-    it('blocks a non-admin', async () => {
+    const form = { email: 'New@Test.com', name: 'New Mentor', phone: '9991110003', place: 'City', message: 'hello' }
+
+    it('lets a visitor apply without logging in, pending approval', async () => {
+      const res = await request(app).post('/api/mentor').send(form)
+      expect(res.status).toBe(201)
+      const saved = await Auth.findOne({ email: 'new@test.com' }).lean()
+      expect(saved).toMatchObject({
+        role: 'TUTOR', admin_approve: false, firstName: 'New Mentor',
+        phoneNumber: '9991110003', message: 'hello',
+      })
+    })
+
+    it('ignores privileged fields sent with an application', async () => {
+      const res = await request(app).post('/api/mentor').send({
+        ...form, role: 'ADMIN', admin_approve: true, password: 'Chosen123',
+        rewardBalance: 9999, rating: '5', emailVerified: true,
+      })
+      expect(res.status).toBe(201)
+      const saved = await Auth.findOne({ email: 'new@test.com' }).lean()
+      expect(saved).toMatchObject({ role: 'TUTOR', admin_approve: false, rewardBalance: 0, emailVerified: false })
+      expect(saved?.password).not.toBe('Chosen123')
+      expect(saved?.rating).toBeUndefined()
+    })
+
+    it('rejects an invalid or non-text email, and a repeated phone number', async () => {
+      for (const email of ['nope', { $ne: null }]) {
+        expect((await request(app).post('/api/mentor').send({ ...form, email })).status).toBe(400)
+      }
+      await request(app).post('/api/mentor').send(form)
+      const res = await request(app).post('/api/mentor').send({ ...form, email: 'other@test.com' })
+      expect(res.status).toBe(400)
+    })
+  })
+
+  describe('PUT /api/mentor/:id (profile edit)', () => {
+    const put = (id: string, token: string, body: object) =>
+      request(app).put(`/api/mentor/${id}`).set('Authorization', token).send(body)
+
+    it('saves the mentor’s own profile without returning secrets', async () => {
+      const mentor = await seedMentor()
+      const res = await put(mentor.id, mentor.token, {
+        firstName: 'Asha', location: 'Kochi', payment_details: { upi_id: 'a@upi' },
+        is_first_login: false, completed_profile: true,
+      })
+      expect(res.status).toBe(200)
+      expect(res.body.data).toMatchObject({ firstName: 'Asha', location: 'Kochi', completed_profile: true })
+      expect(res.body.data).not.toHaveProperty('password')
+    })
+
+    it('ignores privileged fields', async () => {
+      const mentor = await seedMentor()
+      const res = await put(mentor.id, mentor.token, {
+        firstName: 'Asha', role: 'ADMIN', password: 'x', rating: '5',
+        rewardBalance: 9999, custom_fee_enabled: true, isActive: false,
+      })
+      expect(res.status).toBe(200)
+      const saved = await Auth.findById(mentor.id).lean()
+      expect(saved).toMatchObject({
+        firstName: 'Asha', role: 'TUTOR', password: mentor.user.password,
+        rewardBalance: 0, custom_fee_enabled: false, isActive: true,
+      })
+      expect(saved?.rating).toBeUndefined()
+    })
+
+    it('blocks editing another mentor’s profile or availability', async () => {
+      const mentor = await seedMentor()
+      const other = await seedMentor()
+      expect((await put(other.id, mentor.token, { firstName: 'Hacked' })).status).toBe(403)
+      expect((await put(`${other.id}/availability`, mentor.token, { is_available: false })).status).toBe(403)
+      expect(await Auth.findById(other.id).lean()).toMatchObject({ firstName: 'Test', is_available: true })
+    })
+
+    it('lets an admin toggle custom fees without wiping the rest of the profile', async () => {
+      const admin = await seedAdmin()
+      const mentor = await seedMentor({
+        additional_details: 'bio',
+        weekly_availability: [{ dayOfWeek: 1, startTime: '18:00', endTime: '19:00' }],
+      })
+      expect((await put(mentor.id, admin.token, { custom_fee_enabled: true })).status).toBe(200)
+      const saved = await Auth.findById(mentor.id).lean()
+      expect(saved).toMatchObject({ custom_fee_enabled: true, additional_details: 'bio' })
+      expect(saved?.weekly_availability?.length).toBe(1)
+    })
+
+    it('cannot edit an account that is not a mentor', async () => {
+      const admin = await seedAdmin()
       const student = await seedStudent()
-      const res = await request(app)
-        .post('/api/mentor')
-        .set('Authorization', student.token)
-        .send({ email: 'm@test.com', name: 'M', phone: '1', place: 'C', message: 'x' })
-      expect(res.status).toBe(403)
+      expect((await put(student.id, admin.token, { firstName: 'X' })).status).toBe(404)
     })
   })
 
