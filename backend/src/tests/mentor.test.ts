@@ -163,6 +163,79 @@ describe('Mentor flow', () => {
       expect(res.body.data._id).toBe(mentor.id)
     })
 
+    describe('private details', () => {
+      const PRIVATE = {
+        phoneNumber: '9998887777',
+        id_proof: 'https://img/id.png',
+        message: 'application note',
+        rewardBalance: 100,
+        payment_details: { back_account: '000111222', upi_id: 'test@upi' },
+      }
+      const SECRET = { emailVerificationOTP: '123456', fcmTokens: ['device-token'] }
+      const PUBLIC_KEYS = [
+        '_id', 'firstName', 'lastName', 'role', 'profile_pic', 'experience',
+        'education_qualification', 'additional_details', 'location', 'rating',
+        'selected_class', 'custom_fee_enabled', 'weekly_availability',
+        'is_available', 'is_first_login', 'completed_profile',
+      ]
+      const get = (query: string, token?: string) => {
+        const r = request(app).get(`/api/mentor${query}`)
+        return token ? r.set('Authorization', token) : r
+      }
+      const expectPublicOnly = (m: Record<string, unknown>) => {
+        expect(m.firstName).toBe('Test')
+        expect(Object.keys(m).filter(k => !PUBLIC_KEYS.includes(k))).toEqual([])
+      }
+      const expectPrivateNoSecrets = (m: any) => {
+        expect(m.email).toBeTruthy()
+        expect(m.phoneNumber).toBe(PRIVATE.phoneNumber)
+        expect(m.payment_details.back_account).toBe('000111222')
+        for (const k of ['password', 'otpExpiry', ...Object.keys(SECRET)]) {
+          expect(m).not.toHaveProperty(k)
+        }
+      }
+
+      it('are hidden from visitors, students and other mentors', async () => {
+        const mentor = await seedMentor({ ...PRIVATE, ...SECRET })
+        const student = await seedStudent()
+        const other = await seedMentor()
+        for (const token of [undefined, student.token, other.token]) {
+          const list = await get('?type=approve&limit=100', token)
+          expect(list.status).toBe(200)
+          expect(list.body.data.length).toBe(2)
+          list.body.data.forEach(expectPublicOnly)
+          expectPublicOnly((await get(`?id=${mentor.id}`, token)).body.data)
+        }
+      })
+
+      it('are visible to an admin and to the mentor themselves, without secrets', async () => {
+        const mentor = await seedMentor({ ...PRIVATE, ...SECRET })
+        const admin = await seedAdmin()
+        expectPrivateNoSecrets((await get('?type=approve', admin.token)).body.data[0])
+        expectPrivateNoSecrets((await get(`?id=${mentor.id}`, admin.token)).body.data)
+        expectPrivateNoSecrets((await get(`?id=${mentor.id}`, mentor.token)).body.data)
+      })
+
+      it('shows pending applications only to admins', async () => {
+        const pending = await seedMentor({ admin_approve: false })
+        const admin = await seedAdmin()
+        expect((await get('')).body.data).toEqual([])
+        expect((await get(`?id=${pending.id}`)).status).toBe(404)
+        expect((await get('', admin.token)).body.data[0]._id).toBe(pending.id)
+        expect((await get(`?id=${pending.id}`, admin.token)).status).toBe(200)
+      })
+
+      it('gives a disabled admin only the public view', async () => {
+        await seedMentor(PRIVATE)
+        const admin = await seedAdmin({ isActive: false })
+        expectPublicOnly((await get('?type=approve', admin.token)).body.data[0])
+      })
+
+      it('401s on an invalid token so the client refreshes its session', async () => {
+        expect((await get('?type=approve', 'Bearer not-a-token')).status).toBe(401)
+      })
+    })
+
     it('404s for an unknown mentor id', async () => {
       const res = await request(app).get('/api/mentor?id=64b64b64b64b64b64b64b64b')
       expect(res.status).toBe(404)

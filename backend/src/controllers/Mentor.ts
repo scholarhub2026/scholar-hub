@@ -12,6 +12,33 @@ import { paginate } from '../utils/pagination'
 import { sendMail } from '../utils/mailService'
 import { sendPushToUser } from '../utils/pushService'
 import { getSlotUsage, TIME_RE, dateKey } from '../utils/availability'
+import type { AuthedRequest } from '../middleware/auth'
+
+/**
+ * What anyone may see about a mentor. This is an allow-list on purpose: a field
+ * added to the Auth model later stays private until it is listed here.
+ */
+const PUBLIC_MENTOR_FIELDS = [
+  'firstName',
+  'lastName',
+  'role',
+  'profile_pic',
+  'experience',
+  'education_qualification',
+  'additional_details',
+  'location',
+  'rating',
+  'selected_class',
+  'custom_fee_enabled',
+  'weekly_availability',
+  'is_available',
+  'is_first_login', // clients hide mentors who haven't finished onboarding
+  'completed_profile',
+].join(' ')
+
+/** Never returned, not even to an admin or the mentor themselves. */
+const SECRET_MENTOR_FIELDS =
+  '-password -emailVerified -admin_approve -emailVerificationOTP -otpExpiry -fcmTokens'
 
 interface WeeklySlotInput {
   _id?: string
@@ -98,20 +125,37 @@ export const createMentor = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
+/**
+ * GET /api/mentor  (public; expects `attachUser` to have run)
+ * Visitors, students and other mentors get approved mentors with public fields
+ * only. Contact, payment and ID details go to admins and the mentor themselves.
+ */
 export const getMentors = catchAsync(async (req: Request, res: Response) => {
-  const { type, id } = req.query
+  const { type } = req.query
+  const id = req.query.id ? String(req.query.id) : undefined
+  const { user } = req as AuthedRequest
+
+  // An expired token must not silently downgrade an admin/mentor to the public
+  // view (their profile form would load blank). 401 makes the client refresh.
+  if (req.headers.authorization && !user) {
+    return res.status(401).json({ message: 'Unauthorized' })
+  }
+
+  const isActiveUser = !!user && user.isActive !== false
+  const isAdmin = isActiveUser && user.role === 'ADMIN'
+  const isSelf = isActiveUser && !!id && user._id === id
   const page = parseInt(req.query.page as string) || 1
   const limit = parseInt(req.query.limit as string) || 10
 
   // If ID is passed, fetch and return that specific mentor
   if (id) {
     const mentor = await AuthModal.findOne(
-      { _id: id, role: 'TUTOR' },
       {
-        password: 0,
-        emailVerified: 0,
-        admin_approve: 0,
-      }
+        _id: id,
+        role: 'TUTOR',
+        ...(isAdmin || isSelf ? {} : { admin_approve: true }),
+      },
+      isAdmin || isSelf ? SECRET_MENTOR_FIELDS : PUBLIC_MENTOR_FIELDS
     ).populate({
       path: 'selected_class.class_id', // populate class_id
       select: ['class','syllabus'], // only return class name (or any other fields you need)
@@ -145,13 +189,11 @@ export const getMentors = catchAsync(async (req: Request, res: Response) => {
   //   }
   // );
 
+  // Pending applications are for admins only; everyone else sees approved ones.
+  const approved = !isAdmin || type === 'approve'
   const mentors = await AuthModal.find(
-    { role: 'TUTOR', admin_approve: type === 'approve' ? true : false },
-    {
-      password: 0,
-      emailVerified: 0,
-      admin_approve: 0,
-    }
+    { role: 'TUTOR', admin_approve: approved },
+    isAdmin ? SECRET_MENTOR_FIELDS : PUBLIC_MENTOR_FIELDS
   )
     .populate({
       path: 'selected_class.class_id', // populate class_id
@@ -170,7 +212,7 @@ export const getMentors = catchAsync(async (req: Request, res: Response) => {
 
   return res.status(200).json({
     message: `${
-      type === 'approve' ? 'Approved' : 'Unapproved'
+      approved ? 'Approved' : 'Unapproved'
     } mentor details fetched successfully`,
     data: mentors,
   })

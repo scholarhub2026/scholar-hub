@@ -19,6 +19,7 @@ import { AdRouter } from './Ad'
 import { UserRouter } from './User'
 import upload from '../utils/multer'
 import { uploadMedia } from '../controllers/Media'
+import { requireAuth } from '../middleware/auth'
 
 const routers = Router()
 
@@ -46,6 +47,6 @@ routers.use('/api/review',ReviewRouter);
 routers.use('/api/referral',ReferralRouter);
 routers.use('/api/ads',AdRouter);
 routers.use('/api/users',UserRouter);
-routers.use('/api/media',upload.single('image'),uploadMedia);
+routers.use('/api/media',requireAuth,upload.single('image'),uploadMedia);
 
 export default routers
