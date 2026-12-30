@@ -112,9 +112,14 @@ const StudentDashboard = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Button variant="secondary" size="sm" asChild>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-left"
+                asChild
+              >
                 <Link to="/app/refer">
-                  <Gift className="mr-2 h-4 w-4" /> Share your code
+                  <Gift className="mr-2 h-4 w-4 shrink-0" /> Share your code
                 </Link>
               </Button>
             </CardContent>
