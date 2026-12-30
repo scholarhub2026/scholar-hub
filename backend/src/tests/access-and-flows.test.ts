@@ -279,3 +279,66 @@ describe('a mentor who switched off "Accepting bookings"', () => {
     expect((await enquire()).status).toBe(201)
   })
 })
+
+describe('prices shown to students', () => {
+  // Class list: ₹1500 / ₹800. The mentor saved ₹1800 / ₹0.
+  const seed = async (custom_fee_enabled: boolean) => {
+    const subject = await seedSubject()
+    const cls = await seedClass({ subject, basePrice: '1500', price: 800 })
+    const mentor = await seedMentor({
+      custom_fee_enabled,
+      selected_class: [
+        { class_id: cls._id, price: 1800, subject: [{ subject_id: subject._id, subject_price: 0 }] },
+      ],
+    })
+    return { subject, cls, mentor }
+  }
+  const pricesIn = (m: any) => [
+    Number(m.selected_class[0].price),
+    Number(m.selected_class[0].subject[0].subject_price),
+  ]
+
+  it('are the class prices while custom fees are off, in the list and the profile', async () => {
+    const { mentor, subject } = await seed(false)
+    const student = await seedStudent()
+    const one = await request(app).get(`/api/mentor?id=${mentor.id}`).set('Authorization', student.token)
+    expect(pricesIn(one.body.data)).toEqual([1500, 800])
+    expect(one.body.data.selected_class[0].subject[0].subject_id.name).toBe(subject.name)
+    const list = await request(app).get('/api/mentor')
+    expect(pricesIn(list.body.data[0])).toEqual([1500, 800])
+  })
+
+  it('are the mentor prices once an admin turns custom fees on', async () => {
+    const { mentor } = await seed(true)
+    const res = await request(app).get(`/api/mentor?id=${mentor.id}`)
+    expect(pricesIn(res.body.data)).toEqual([1800, 0])
+  })
+
+  it('leave the stored prices visible to the mentor and admin, who edit them', async () => {
+    const { mentor } = await seed(false)
+    const admin = await seedAdmin()
+    for (const token of [mentor.token, admin.token]) {
+      const res = await request(app).get(`/api/mentor?id=${mentor.id}`).set('Authorization', token)
+      expect(pricesIn(res.body.data)).toEqual([1800, 0])
+    }
+  })
+
+  it('survive a class that was deleted', async () => {
+    const { mentor, cls } = await seed(false)
+    await cls.deleteOne()
+    expect((await request(app).get('/api/mentor')).status).toBe(200)
+    expect((await request(app).get(`/api/mentor?id=${mentor.id}`)).status).toBe(200)
+  })
+
+  it('decide the enquiry fee, whatever price the browser sends', async () => {
+    const { mentor, cls, subject } = await seed(false)
+    const res = await request(app).post('/api/enquiry').send({
+      studentName: 'A', email: 'a@test.com', phone: '1', mentorId: mentor.id,
+      enquiryType: 'subject-wise', classId: String(cls._id),
+      subjects: [{ subjectId: String(subject._id), name: 'maths', price: 1 }],
+    })
+    expect(res.status).toBe(201)
+    expect(res.body.enquiry.estimatedAmount).toBe(800)
+    expect(res.body.enquiry.subjects[0].price).toBe(800)
+  })
+})

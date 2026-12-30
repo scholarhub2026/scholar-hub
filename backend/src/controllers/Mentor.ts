@@ -11,6 +11,7 @@ import { Request, Response } from 'express'
 import { paginate } from '../utils/pagination'
 import { sendMail } from '../utils/mailService'
 import { sendPushToUser } from '../utils/pushService'
+import { withBilledPrices } from '../utils/displayPrices'
 import { getSlotUsage, TIME_RE, dateKey } from '../utils/availability'
 import type { AuthedRequest } from '../middleware/auth'
 
@@ -215,9 +216,13 @@ export const getMentors = catchAsync(async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'Mentor not found', data: null })
     }
 
+    // Admins and the mentor get the stored prices, because they edit them.
     return res.status(200).json({
       message: 'Mentor details fetched successfully',
-      data: mentor,
+      data:
+        isAdmin || isSelf
+          ? mentor
+          : (await withBilledPrices([mentor.toJSON()]))[0],
     })
   }
 
@@ -263,7 +268,9 @@ export const getMentors = catchAsync(async (req: Request, res: Response) => {
     message: `${
       approved ? 'Approved' : 'Unapproved'
     } mentor details fetched successfully`,
-    data: mentors,
+    data: isAdmin
+      ? mentors
+      : await withBilledPrices(mentors.map((m) => m.toJSON())),
     page,
     limit,
     total,

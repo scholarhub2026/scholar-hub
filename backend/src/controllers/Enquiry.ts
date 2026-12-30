@@ -3,6 +3,7 @@ import { Request, Response } from 'express'
 import Auth from '../models/Auth'
 import Enquiry from '../models/Enquiry'
 import { catchAsync } from '../utils/catchAsync'
+import { withBilledPrices } from '../utils/displayPrices'
 import { sendMail } from '../utils/mailService'
 import { sendPushToRole } from '../utils/pushService'
 import {
@@ -45,7 +46,9 @@ export const createEnquiryController = catchAsync(
     const mentor = await Auth.findOne({
       _id: req.body.mentorId,
       role: 'TUTOR',
-    }).select('firstName lastName is_available')
+    }).select(
+      'firstName lastName is_available custom_fee_enabled selected_class'
+    )
     if (!mentor) {
       return res.status(404).json({ message: 'Mentor not found' })
     }
@@ -58,11 +61,24 @@ export const createEnquiryController = catchAsync(
     const mentorName =
       `${mentor.firstName ?? ''} ${mentor.lastName ?? ''}`.trim() || 'the mentor'
 
+    // Price from our own records; the submitted price is only a fallback for a
+    // subject this mentor doesn't list.
+    const [billed] = await withBilledPrices([mentor.toJSON() as any])
+    const listed: any[] =
+      (billed.selected_class ?? []).find(
+        (c: any) => String(c.class_id) === String(req.body.classId)
+      )?.subject ?? []
+    const priceOf = (s: any): number =>
+      Number(
+        listed.find((l) => String(l.subject_id) === String(s?.subjectId))
+          ?.subject_price ?? s?.price
+      ) || 0
+
     const subjects = Array.isArray(req.body.subjects)
       ? req.body.subjects.map((s: any) => ({
           subjectId: mongooseIdValidator(s?.subjectId) ? s.subjectId : null,
           name: String(s?.name ?? ''),
-          price: Number(s?.price) || 0,
+          price: priceOf(s),
         }))
       : []
     // Demo is always free; subject-wise sums the picked subjects.
