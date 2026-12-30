@@ -114,7 +114,7 @@ export const useAdminCreateBookingMutation = () => {
       qc.invalidateQueries({ queryKey: [ENQUIRIES_KEY] });
       qc.invalidateQueries({ queryKey: ["admin-payments"] });
       qc.invalidateQueries({ queryKey: ["bookings"] });
-      toast.success("Booking created — student & mentor notified");
+      toast.success("Booking created");
     },
     onError: (e) => toast.error(errMessage(e, "Failed to create the booking")),
   });

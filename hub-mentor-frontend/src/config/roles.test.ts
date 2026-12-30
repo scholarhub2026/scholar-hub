@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROLES, roleBase, roleHome, roleSlug } from "./roles";
+import { ROLES, postLoginPath, roleBase, roleHome, roleSlug } from "./roles";
 
 describe("roleSlug", () => {
   it("maps backend roles to UI slugs", () => {
@@ -42,4 +42,18 @@ describe("roleHome ∘ roleSlug consistency", () => {
       expect(roleBase(roleSlug(role))).toBe(roleHome(role));
     }
   });
+});
+
+describe("postLoginPath", () => {
+  it("returns to a page in the user's own area", () => {
+    expect(postLoginPath(ROLES.STUDENT, "/app/bookings?page=2")).toBe("/app/bookings?page=2");
+    expect(postLoginPath(ROLES.TUTOR, "/mentor")).toBe("/mentor");
+  });
+
+  it.each(["/admin", "/application", "https://evil.test", "//evil.test", "/\\evil.test", "", null])(
+    "ignores %s",
+    (next) => {
+      expect(postLoginPath(ROLES.STUDENT, next)).toBe("/app");
+    },
+  );
 });

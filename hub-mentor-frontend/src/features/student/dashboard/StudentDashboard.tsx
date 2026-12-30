@@ -25,12 +25,14 @@ const StudentDashboard = () => {
   const { data: bookings } = useBookingsQuery({ studentId: user?.id });
   const { data: mentorData, isLoading: mentorsLoading } = useGetMentorQuery({
     type: "approve",
-    limit: 6,
+    limit: 100,
   });
 
   const upcoming =
     bookings?.pagination?.totalRecords ?? bookings?.bookings?.length ?? 0;
-  const mentors = (mentorData?.data ?? []).slice(0, 6);
+  const mentors = (mentorData?.data ?? [])
+    .filter((m) => m.is_first_login === false) // profile not filled in yet
+    .slice(0, 6);
 
   return (
     <DashboardLayout userRole="student">
@@ -123,7 +125,7 @@ const StudentDashboard = () => {
         <div>
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-lg font-semibold">Recommended mentors</h2>
-            <Link to="/mentors" className="text-sm text-primary hover:underline">
+            <Link to="/app/mentors" className="text-sm text-primary hover:underline">
               See all
             </Link>
           </div>

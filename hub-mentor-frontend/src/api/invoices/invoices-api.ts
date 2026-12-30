@@ -148,7 +148,7 @@ export const useRecordInvoicePaymentMutation = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [INVOICES_KEY] });
       qc.invalidateQueries({ queryKey: ["admin-settlements"] });
-      toast.success("Payment recorded — receipt emailed to the student");
+      toast.success("Payment recorded");
     },
     onError: (e) => toast.error(errMessage(e, "Failed to record the payment")),
   });

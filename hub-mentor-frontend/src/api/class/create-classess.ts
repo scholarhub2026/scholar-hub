@@ -23,7 +23,7 @@ export const useCreateClassMutation = () => {
         // Optionally, you can trigger a refetch of classes or show a success message
         },
         onError: (error:APIErrorResponse) => {
-            toast.error(error.response.data.message || "Error creating class");
+            toast.error(error.response?.data?.message || "Error creating class");
         console.error("Error creating class:", error);
         // Handle error, e.g., show a toast notification
         },

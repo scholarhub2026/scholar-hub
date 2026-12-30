@@ -1,3 +1,4 @@
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import { useSnapshot } from "valtio";
 import { store } from "@/contexts/store";
 import { useGetMentorQuery } from "@/api/mentor/get-mentor";
@@ -16,7 +17,8 @@ const MentorProfile = () => {
   // Fetch the full, populated mentor (class + syllabus + subject names) — the
   // list row only has partial data.
   const { data } = useGetMentorQuery({ id: modalData?._id });
-  const mentor: any = data?.data || modalData || {};
+  // The API leaves approval out of a mentor's details, so keep it from the list.
+  const mentor: any = { ...modalData, ...data?.data };
 
   const name = `${mentor.firstName ?? ""} ${mentor.lastName ?? ""}`.trim() || "Mentor";
   const classes = Array.isArray(mentor.selected_class) ? mentor.selected_class : [];
@@ -124,7 +126,7 @@ const MentorProfile = () => {
           <div className="mb-2 text-sm font-semibold text-slate-700">About</div>
           <div
             className="prose prose-sm max-w-none text-slate-600"
-            dangerouslySetInnerHTML={{ __html: mentor.additional_details }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(mentor.additional_details) }}
           />
         </div>
       )}

@@ -11,7 +11,8 @@ const MentorListing = () => {
     type: "approve",
   });
 
-  const mentorsData = data?.data || [];
+  // Mentors are listed once they have filled in their profile.
+  const mentorsData = (data?.data ?? []).filter((m) => m?.is_first_login === false);
 
   const [filterData, setFilterData] = useState<{
     syllabus: null | string;
@@ -45,8 +46,8 @@ const MentorListing = () => {
         <div className="flex-1">
           <div className="flex justify-between items-center mb-6">
             <p className="text-sm text-muted-foreground">
-             {mentorsData &&
-  `${mentorsData.filter((mentor) => mentor?.is_first_login === false).length} mentors found`}
+              {data &&
+                `${mentorsData.length} ${mentorsData.length === 1 ? "mentor" : "mentors"} found`}
             </p>
             {/* <div className="flex items-center gap-2">
               <span className="text-sm">Sort by:</span>
@@ -69,11 +70,10 @@ const MentorListing = () => {
                 Please try again later.
               </p>
             </div>
-          ) : mentorsData?.length > 0 ? (
+          ) : mentorsData.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {mentorsData
-  ?.filter((mentor) => mentor?.is_first_login === false)
-  ?.map((mentor) => (
+  .map((mentor) => (
     <MentorCard
       key={mentor?._id}
       id={mentor?._id}

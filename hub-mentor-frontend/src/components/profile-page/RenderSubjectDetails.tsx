@@ -26,10 +26,10 @@ export default function RenderSubjectDetails({ mentorId }: { mentorId?: string }
   useEffect(() => {
     if (!mentorDetails?.data?.selected_class) return;
 
-    const formatted = mentorDetails.data.selected_class.map((cls) => ({
+    const formatted = mentorDetails.data.selected_class.filter((cls) => cls.class_id).map((cls) => ({
       class_id: cls.class_id._id,
       price: Number(cls.price) || 0,
-      subject: cls.subject.map((sub) => ({
+      subject: (cls.subject ?? []).filter((sub) => sub.subject_id).map((sub) => ({
         subject_id: sub.subject_id._id,
         subject_price: Number(sub.subject_price) || 0,
       })),
@@ -176,7 +176,7 @@ export default function RenderSubjectDetails({ mentorId }: { mentorId?: string }
                 {/* ---- SUBJECTS ---- */}
                 {isClassSelected(cls._id) && (
                   <div className="mt-4 space-y-2 ml-8  ">
-                    {cls.subjects.map((sub) => (
+                    {cls.subjects.filter((sub) => sub.subjectId).map((sub) => (
                       <label
                         key={sub.subjectId._id}
                         className="flex items-center  border-2 p-2 justify-between cursor-pointer"

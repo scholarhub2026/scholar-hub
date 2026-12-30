@@ -59,7 +59,7 @@ const RenderPaymentDetails = () => {
             {...register("payment_details.back_account", {
               required: "Bank account is required",
             })}
-            value={watch("payment_details.back_account")}
+            value={watch("payment_details.back_account") ?? ""}
             className={getInputClass(!!paymentErrors.back_account)}
             placeholder="Account number"
             error={paymentErrors.back_account?.message}
@@ -75,7 +75,7 @@ const RenderPaymentDetails = () => {
             {...register("payment_details.ifsc_code", {
               required: "IFSC code is required",
             })}
-            value={watch("payment_details.ifsc_code")}
+            value={watch("payment_details.ifsc_code") ?? ""}
             className={getInputClass(!!paymentErrors.ifsc_code)}
             placeholder="IFSC code"
             error={paymentErrors.ifsc_code?.message}
@@ -93,7 +93,7 @@ const RenderPaymentDetails = () => {
             {...register("payment_details.branch", {
               required: "Branch name is required",
             })}
-            value={watch("payment_details.branch")}
+            value={watch("payment_details.branch") ?? ""}
             className={getInputClass(!!paymentErrors.branch)}
             placeholder="Branch name"
             error={paymentErrors.branch?.message}
@@ -109,7 +109,7 @@ const RenderPaymentDetails = () => {
             {...register("payment_details.account_holder_name", {
               required: "Account holder name is required",
             })}
-            value={watch("payment_details.account_holder_name")}
+            value={watch("payment_details.account_holder_name") ?? ""}
             className={getInputClass(!!paymentErrors.account_holder_name)}
             placeholder="Account holder name"
             error={paymentErrors.account_holder_name?.message}
@@ -126,7 +126,7 @@ const RenderPaymentDetails = () => {
           {...register("payment_details.upi_id", {
             required: "UPI ID is required",
           })}
-          value={watch("payment_details.upi_id")}
+          value={watch("payment_details.upi_id") ?? ""}
           className={getInputClass(!!paymentErrors.upi_id)}
           placeholder="your-upi@provider"
           error={paymentErrors.upi_id?.message}
@@ -177,7 +177,7 @@ const RenderPaymentDetails = () => {
         </Label>
         <Textarea
           {...register("message")}
-          value={watch("message")}
+          value={watch("message") ?? ""}
           rows={3}
           className={getInputClass(!!errors.message)}
           placeholder="Anything else you'd like the admin to know (optional)"

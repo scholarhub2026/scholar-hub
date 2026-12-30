@@ -40,7 +40,7 @@ const MentorCard: React.FC<MentorProps> = ({
 }) => {
   const base = usePortalBase();
 
-  const sub = subjects?.map((subject) => subject.class_id.class);
+  const sub = (subjects ?? []).flatMap((s) => s?.class_id?.class ?? []);
  
 
 
@@ -70,14 +70,14 @@ const MentorCard: React.FC<MentorProps> = ({
       </Link>
       <CardContent className="p-4 pt-5">
         <div className="flex flex-wrap gap-2 mb-3">
-          {sub?.slice(0, 3).map((subject, index) => (
+          {sub.slice(0, 3).map((subject, index) => (
             <Badge key={index} variant="secondary" className="font-normal">
               {subject}
             </Badge>
           ))}
           {sub.length > 3 && (
             <Badge variant="outline" className="font-normal">
-              +{subjects.length - 3} more
+              +{sub.length - 3} more
             </Badge>
           )}
         </div>
@@ -98,7 +98,7 @@ const MentorCard: React.FC<MentorProps> = ({
         })()}
       </CardContent>
       <CardFooter className="p-4 pt-0">
-        <Link to={`/mentors/${id}`} className="w-full">
+        <Link to={`${base}/mentors/${id}`} className="w-full">
           <Button variant="outline" className="w-full">
             View Profile
           </Button>

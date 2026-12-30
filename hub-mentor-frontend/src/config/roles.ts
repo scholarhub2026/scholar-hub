@@ -36,6 +36,16 @@ export const roleHome = (role?: string | null): string => {
   }
 };
 
+/**
+ * Where to go after signing in: the page the user was sent to login from (`next`),
+ * if it belongs to their own area; otherwise their home. Anything else, including
+ * links to other sites, is ignored.
+ */
+export const postLoginPath = (role?: string | null, next?: string | null): string => {
+  const home = roleHome(role);
+  return next === home || next?.startsWith(`${home}/`) ? next : home;
+};
+
 /** URL base for a role's authenticated shell. */
 export const roleBase = (slug: RoleSlug): string =>
   slug === "admin" ? "/admin" : slug === "mentor" ? "/mentor" : "/app";

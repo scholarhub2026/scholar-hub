@@ -13,8 +13,8 @@ import { Label } from "@/components/ui/label";
 import { useForm } from "react-hook-form";
 import { TSignupFormValues } from "@/types/loginPage";
 import { useSignupMutation } from "@/api/auth/signin";
-import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
+import VerifyEmailCard from "./VerifyEmailCard";
 import PasswordField from "../reusable/PasswordFeild";
 const SignUpCard = () => {
   const {
@@ -23,11 +23,18 @@ const SignUpCard = () => {
     watch,
     formState: { errors },
   } = useForm<TSignupFormValues>();
-  const { mutate } = useSignupMutation();
+  const { mutate, isPending } = useSignupMutation();
   const onSubmit = (data: TSignupFormValues) => {
-    mutate(data);
+    mutate(data, {
+      onSuccess: (res) =>
+        setCreated({ userId: res.data?.data?.userId, email: data.email }),
+    });
   };
-  const [showPassword, setShowPassword] = useState(false)
+  // Set once the account exists: the form is replaced by the email-code step.
+  const [created, setCreated] = useState<{ userId: string; email: string } | null>(null);
+
+  if (created) return <VerifyEmailCard {...created} />;
+
   return (
     <Card className="rounded-2xl border-slate-200/80 shadow-lg shadow-slate-900/5">
       <form onSubmit={handleSubmit(onSubmit)}>
@@ -77,7 +84,7 @@ const SignUpCard = () => {
             />
           </div>
           <div className="space-y-2">
-              <Label htmlFor="lastName">Phone Number</Label>
+              <Label htmlFor="phoneNumber">Phone Number</Label>
               <Input
                 id="phoneNumber"
                 placeholder="Phone Number"
@@ -99,9 +106,9 @@ const SignUpCard = () => {
             />
             <Label htmlFor="terms" className="text-xs">
               I agree to the{" "}
-              <a href="#" className="text-primary hover:underline">
+              <Link to="/terms" target="_blank" className="text-primary hover:underline">
                 terms and conditions
-              </a>
+              </Link>
             </Label>
             {errors?.terms && (
               <p className="text-xs text-red-500">{errors.terms.message}</p>
@@ -109,7 +116,7 @@ const SignUpCard = () => {
           </div>
         </CardContent>
         <CardFooter className="flex flex-col">
-          <Button className="h-11 w-full text-base shadow-md shadow-primary/20">
+          <Button type="submit" disabled={isPending} className="h-11 w-full text-base shadow-md shadow-primary/20">
             Create Account
           </Button>
           <div className="mt-6 text-center text-sm text-muted-foreground">

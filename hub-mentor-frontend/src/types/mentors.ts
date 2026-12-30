@@ -27,6 +27,7 @@ export interface TutorData {
   updatedAt: string; // ISO date string
   __v: number;
   is_first_login: boolean;
+  is_available?: boolean;
   additional_details: string;
   education_qualification: string;
   experience: string;

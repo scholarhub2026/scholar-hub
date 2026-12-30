@@ -58,7 +58,7 @@ const BookingPage = () => {
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState<EnquiryForm>({
     studentName: user?.firstName ?? "",
-    email: "",
+    email: user?.email ?? "",
     phone: "",
     message: "",
     selectedSyllabus: "",

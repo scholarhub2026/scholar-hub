@@ -6,7 +6,7 @@ import DataTable from "@/components/reusable/DataTable";
 import Swal from "sweetalert2";
 
 import { BadgeCheck, BadgeIndianRupee, Eye, KeyRound, Trash2 } from "lucide-react";
-import React, { useState } from "react";
+import { useEffect, useState } from "react";
 import { useUpdateMentorMutation } from "@/api/mentor/update-mentor";
 import { useDeleteMentorMutation } from "@/api/mentor/delete-mentor";
 import { useResendCredentialsMutation } from "@/api/mentor/resend-credentials";
@@ -16,6 +16,7 @@ import { showCredentialsDialog } from "@/components/mentors/credentialsDialog";
 
 const MentorDetails = () => {
   const [page, setPage] = useState(1);
+  const [approvedPage, setApprovedPage] = useState(1);
   const limit = 5;
   const columns = [
     {
@@ -158,7 +159,7 @@ const MentorDetails = () => {
   });
 
   const {data:approvedMentorData,isLoading:approvedMentorLoading}=useGetMentorQuery({
-    page,
+    page: approvedPage,
     limit,
     type:'approve'
   })
@@ -166,6 +167,15 @@ const MentorDetails = () => {
 
   
   
+  // Approving or removing the last row of the last page leaves it empty: step back.
+  useEffect(() => {
+    if (MentorData?.totalPages && page > MentorData.totalPages) setPage(MentorData.totalPages);
+  }, [MentorData, page]);
+  useEffect(() => {
+    if (approvedMentorData?.totalPages && approvedPage > approvedMentorData.totalPages)
+      setApprovedPage(approvedMentorData.totalPages);
+  }, [approvedMentorData, approvedPage]);
+
   return (
     <DashboardLayout userRole="admin">
       <PageHeader
@@ -181,15 +191,13 @@ const MentorDetails = () => {
         data={MentorData?.data || []}
         loading={isLoading}
         emptyText="No Mentor details found"
-        onEdit={(item) => console.log("Edit", item)}
-        // onDelete={(item) => console.log("Delete", item)}
         renderActions={(item) => (
           <div className="flex items-center gap-1.5">
             <Button
               variant="ghost"
               size="sm"
               className="text-slate-500 hover:text-primary"
-              onClick={() => handleOpenModal("mentorProfile", item)}
+              onClick={() => handleOpenModal("mentorProfile", { ...item, admin_approve: false })}
             >
               <Eye className="mr-1.5 h-4 w-4" />
               View
@@ -211,8 +219,9 @@ const MentorDetails = () => {
         )}
         pagination={{
           currentPage: page,
-          totalPages: Math.ceil((MentorData?.data?.total || 0) / limit),
+          totalPages: MentorData?.totalPages ?? 1,
           onPageChange: setPage,
+          limit,
         }}
       />
       <h2 className="mb-3 mt-8 font-display text-lg font-bold text-slate-900">
@@ -223,15 +232,13 @@ const MentorDetails = () => {
         data={approvedMentorData?.data || []}
         loading={approvedMentorLoading}
         emptyText="No Mentor details found"
-        onEdit={(item) => console.log("Edit", item)}
-        // onDelete={(item) => console.log("Delete", item)}
         renderActions={(item) => (
           <div className="flex items-center gap-1.5">
             <Button
               variant="ghost"
               size="sm"
               className="text-slate-500 hover:text-primary"
-              onClick={() => handleOpenModal("mentorProfile", item)}
+              onClick={() => handleOpenModal("mentorProfile", { ...item, admin_approve: true })}
             >
               <Eye className="mr-1.5 h-4 w-4" />
               View
@@ -272,9 +279,10 @@ const MentorDetails = () => {
           </div>
         )}
         pagination={{
-          currentPage: page,
-          totalPages: Math.ceil((MentorData?.data?.total || 0) / limit),
-          onPageChange: setPage,
+          currentPage: approvedPage,
+          totalPages: approvedMentorData?.totalPages ?? 1,
+          onPageChange: setApprovedPage,
+          limit,
         }}
       />
     </DashboardLayout>

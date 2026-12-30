@@ -39,7 +39,10 @@ const PaginationControl = ({
             <PaginationItem key={page}>
               <PaginationLink
                 isActive={currentPage === page}
-                onClick={() => onPageChange(page)}
+                onClick={(e) => {
+                  e.preventDefault(); // href="#" is only there for keyboard focus
+                  onPageChange(page);
+                }}
                 href="#"
               >
                 {page}

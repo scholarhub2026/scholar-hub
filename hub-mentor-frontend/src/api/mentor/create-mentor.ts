@@ -15,7 +15,7 @@ export const useCreateMentorMutation=()=>{
             toast.success("Form Submitted successfully!");
         },
         onError:(error:APIErrorResponse)=>{
-            toast.error(error.response.data.message||"Form failed to Submit")
+            toast.error(error.response?.data?.message||"Form failed to Submit")
         }
     })
 }

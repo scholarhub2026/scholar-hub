@@ -9,8 +9,8 @@ export const FullscreenLoader = () => (
   </div>
 );
 
-const loginRedirect = (pathname: string) => (
-  <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />
+const loginRedirect = ({ pathname, search }: { pathname: string; search: string }) => (
+  <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />
 );
 
 /** Requires any authenticated session. */
@@ -19,7 +19,7 @@ export const RequireAuth = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
 
   if (status === "loading") return <FullscreenLoader />;
-  if (status !== "authenticated") return loginRedirect(location.pathname);
+  if (status !== "authenticated") return loginRedirect(location);
   return <>{children}</>;
 };
 
@@ -39,7 +39,7 @@ export const RequireRole = ({
   const location = useLocation();
 
   if (status === "loading") return <FullscreenLoader />;
-  if (status !== "authenticated" || !user) return loginRedirect(location.pathname);
+  if (status !== "authenticated" || !user) return loginRedirect(location);
   if (!roles.includes(user.role)) return <Navigate to={roleHome(user.role)} replace />;
   return <>{children}</>;
 };

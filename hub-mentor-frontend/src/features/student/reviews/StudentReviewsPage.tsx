@@ -79,6 +79,7 @@ const RateDialog = ({
                 <button
                   key={value}
                   type="button"
+                  aria-label={`${value} star${value > 1 ? "s" : ""}`}
                   onMouseEnter={() => setHover(value)}
                   onMouseLeave={() => setHover(0)}
                   onClick={() => setRating(value)}
@@ -113,8 +114,16 @@ const RateDialog = ({
 
 const StudentReviewsPage = () => {
   const { user } = useAuth();
-  const { data, isLoading, isError } = useBookingsQuery({ studentId: user?.id });
-  const bookings: Booking[] = data?.bookings ?? [];
+  const { data, isLoading, isError } = useBookingsQuery({
+    studentId: user?.id,
+    limit: 100,
+  });
+  // Reviews are per mentor, so show each mentor once however often they were booked.
+  const bookings: Booking[] = [
+    ...new Map<string, Booking>(
+      ((data?.bookings ?? []) as Booking[]).map((b) => [mentorOf(b)?._id ?? b._id, b]),
+    ).values(),
+  ];
 
   return (
     <DashboardLayout userRole="student">

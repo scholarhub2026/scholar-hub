@@ -14,7 +14,7 @@ import { useAuth } from "@/auth/AuthProvider";
 // Admin dashboard. Mentor/Student dashboards live in their own feature folders.
 const Dashboard = () => {
   const { user } = useAuth();
-  const { data, isLoading, isSuccess, isError, error } = useGetInqueryQuery({});
+  const { data, isLoading, isSuccess, isError, error } = useGetInqueryQuery({ limit: 1000 });
   const { data: mentorData } = useGetMentorQuery({ type: "approve", limit: 1000 });
   const commingInquery = data?.data || [];
   const pending = commingInquery.filter((s) => s.status === "PENDING");
@@ -30,7 +30,7 @@ const Dashboard = () => {
     },
     {
       label: "Total Enquiries",
-      value: commingInquery.length,
+      value: data?.total ?? commingInquery.length,
       icon: Users,
       tint: "bg-blue-50 text-blue-600",
       to: "/admin/inquery",

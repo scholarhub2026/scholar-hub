@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 const STYLES: Record<string, string> = {
   // enquiry / booking lifecycle
   pending: "bg-amber-50 text-amber-700 ring-amber-600/20",
+  in_progress: "bg-blue-50 text-blue-700 ring-blue-600/20",
   confirmed: "bg-blue-50 text-blue-700 ring-blue-600/20",
   completed: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
   closed: "bg-slate-100 text-slate-600 ring-slate-500/20",
@@ -42,7 +43,7 @@ const StatusBadge = ({
         className,
       )}
     >
-      {label || status || "—"}
+      {label || status?.replace(/_/g, " ") || "—"}
     </span>
   );
 };

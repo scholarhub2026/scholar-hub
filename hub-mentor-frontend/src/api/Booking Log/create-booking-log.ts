@@ -16,16 +16,16 @@ export const useCreateBookingLogMutation = () => {
 
   return useMutation({
     mutationFn: createBookingLog,
-    onSuccess: (data) => {
+    onSuccess: (_data, { bookingId }) => {
       // Invalidate or refetch relevant queries after a successful log creation
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
-      queryClient.invalidateQueries({ queryKey: ["booking", data.booking._id] });
-      toast.success("Booking Log create successfully")
+      queryClient.invalidateQueries({ queryKey: ["bookingLogs", bookingId] });
+      toast.success("Log added");
       handleCloseModal();
     },
     onError: (error:APIErrorResponse) => {
       console.error("Error creating booking log:", error);
-      toast.error(error.response.data.message || "Error creating class");
+      toast.error(error.response?.data?.message || "Couldn't save the log");
     },
   });
 };

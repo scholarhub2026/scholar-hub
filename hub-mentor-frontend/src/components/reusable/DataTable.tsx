@@ -16,7 +16,6 @@ const DataTable = ({
   columns = [],
   loading = false,
   emptyText = "No data found",
-  onEdit,
   renderActions,
   pagination,
   skeletonCount = 5,
@@ -71,7 +70,7 @@ const DataTable = ({
                   key={item._id || i}
                   className="border-slate-100 transition-colors hover:bg-slate-50/60"
                 >
-                  <TableCell className="px-4 text-slate-400">{i + 1}</TableCell>
+                  <TableCell className="px-4 text-slate-400">{(pagination?.limit ? (pagination.currentPage - 1) * pagination.limit : 0) + i + 1}</TableCell>
                   {columns.map((col) => (
                     // No blanket `capitalize` — it mangles emails (Sajan@Gmail.Com).
                     // Columns opt in via col.className.

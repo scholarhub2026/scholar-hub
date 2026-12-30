@@ -1,8 +1,8 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 
@@ -10,6 +10,7 @@ import { AuthProvider } from "@/auth/AuthProvider";
 import { RequireRole, FullscreenLoader } from "@/auth/guards";
 import RoleGate from "@/app/RoleGate";
 import { ROLES } from "@/config/roles";
+import { createQueryClient } from "@/lib/queryClient";
 import DashboardShell from "@/layouts/DashboardShell";
 import GlobalModal from "./components/common/GlobalModal";
 
@@ -64,8 +65,6 @@ const ReferPage = lazy(() => import("./features/student/refer/ReferPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const UpdatePassword = lazy(() => import("./components/profile-page/UpdatePassword"));
 
-const queryClient = new QueryClient();
-
 const renderRoutes = () => (
   <Suspense fallback={<FullscreenLoader />}>
     <Routes>
@@ -106,7 +105,6 @@ const renderRoutes = () => (
         <Route path="/admin/reviews" element={<AdminReviewsPage />} />
         <Route path="/admin/referrals" element={<AdminReferralsPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
-        <Route path="/admin/profile/:id" element={<ProfilePage />} />
         <Route path="/admin/settings" element={<UpdatePassword />} />
       </Route>
 
@@ -158,21 +156,24 @@ const renderRoutes = () => (
   </Suspense>
 );
 
-const App = () => (
-  <LanguageProvider>
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <AuthProvider>
-            {renderRoutes()}
-            <GlobalModal />
-          </AuthProvider>
-        </BrowserRouter>
-      </TooltipProvider>
-    </QueryClientProvider>
-  </LanguageProvider>
-);
+const App = () => {
+  const [queryClient] = useState(createQueryClient);
+  return (
+    <LanguageProvider>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <AuthProvider>
+              {renderRoutes()}
+              <GlobalModal />
+            </AuthProvider>
+          </BrowserRouter>
+        </TooltipProvider>
+      </QueryClientProvider>
+    </LanguageProvider>
+  );
+};
 
 export default App;

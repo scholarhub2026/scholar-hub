@@ -2,46 +2,30 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { Button } from "../ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
 import { useForm } from "react-hook-form";
 import { TInQueryFormValues } from "@/types/inquery-form";
 import { useCreateInqueryMutation } from "@/api/form-query/create-inquery";
 import { handleOpenModal } from "@/contexts/modal-state";
 import { useGetClassesQuery } from "@/api/class/get-classess";
 import { useCreateMentorMutation } from "@/api/mentor/create-mentor";
-import { toast } from "sonner";
-import { APIErrorResponse } from "@/types/loginPage";
 
 const Booking = ({ formType }: { formType: string }) => {
   const {
     register,
     handleSubmit,
-    setValue,
     reset,
-    watch,
     formState: { errors },
   } = useForm<TInQueryFormValues>();
 
-  const {
-    data,
-    error: classError,
-    isError: isClassError,
-    isSuccess,
-  } = useGetClassesQuery({
+  const { data, isSuccess } = useGetClassesQuery({
     page: 1,
     limit: 100000,
   });
 
   const classes = data?.data;
 
-  const selectedSubject = watch("subject");
-  const { mutate } = useCreateInqueryMutation();
-  const { mutate: createMentorMutate,isError ,error} = useCreateMentorMutation();
+  const { mutate, isPending } = useCreateInqueryMutation();
+  const { mutate: createMentorMutate, isPending: isMentorPending } = useCreateMentorMutation();
   const isMentor = () => {
     if (formType === "mentor") {
       return true;
@@ -62,9 +46,6 @@ const Booking = ({ formType }: { formType: string }) => {
           handleOpenModal("thankyou");
           reset();
         },
-        onError: (error:APIErrorResponse) => {
-          toast.error(error.response.data.message||"Something went wrong. Please try again.");
-        },
       }
     );
   } else {
@@ -72,9 +53,6 @@ const Booking = ({ formType }: { formType: string }) => {
       onSuccess: () => {
         handleOpenModal("thankyou");
         reset();
-      },
-      onError: (error:APIErrorResponse) => {
-        toast.error(error.response.data.message||"Something went wrong. Please try again.");
       },
     });
   }
@@ -138,28 +116,6 @@ const Booking = ({ formType }: { formType: string }) => {
 
         {!isMentor() && (
           <div className="flex flex-col gap-2">
-            {/* <Label htmlFor="subject">Class</Label>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="justify-start text-left">
-                  {selectedSubject || "Select your class"}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-full">
-                {isSuccess &&
-                  classes?.map((cls) => (
-                    <DropdownMenuItem
-                      key={cls._id}
-                      onClick={() => setValue("subject", cls.class)}
-                    >
-                      {cls.class}
-                    </DropdownMenuItem>
-                  ))}
-              </DropdownMenuContent>
-            </DropdownMenu> */}
-            {errors.subject && (
-              <p className="text-red-500 text-sm">{errors.subject.message}</p>
-            )}
             <div className="w-full  mx-auto">
   <label
     htmlFor="classSelect"
@@ -171,12 +127,12 @@ const Booking = ({ formType }: { formType: string }) => {
   <div className="relative">
     <select
       id="classSelect"
-      onChange={(e) => setValue('subject', e.target.value)}
+      {...register("subject", { required: "Please select a class" })}
       className="flex h-10 w-full rounded-md border bg-background appearance-none px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
     >
-      <option value="">{selectedSubject || "Select your class"}</option>
+      <option value="">Select your class</option>
       {isSuccess &&
-        classes?.map((cls, index) => (
+        classes?.map((cls) => (
           <option key={cls._id} value={cls.class}>
             {cls.class}
           </option>
@@ -201,7 +157,9 @@ const Booking = ({ formType }: { formType: string }) => {
     </span>
   </div>
 </div>
-
+            {errors.subject && (
+              <p className="text-red-500 text-sm">{errors.subject.message}</p>
+            )}
           </div>
         )}
         <div className="flex flex-col gap-2">
@@ -222,6 +180,7 @@ const Booking = ({ formType }: { formType: string }) => {
         {/* Submit */}
         <Button
           type="submit"
+          disabled={isPending || isMentorPending}
           className="w-full bg-blue-600 hover:bg-blue-700 text-white"
         >
           Submit

@@ -1,10 +1,10 @@
 import axiosInstance from "@/lib/axios";
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { APIErrorResponse } from "@/types/loginPage";
 import { useAuth } from "@/auth/AuthProvider";
-import { roleHome } from "@/config/roles";
+import { postLoginPath } from "@/config/roles";
 
 const loginFn = async (variables: { email: string; password: string }) => {
   const data = await axiosInstance.post("/auth/login", variables);
@@ -13,6 +13,7 @@ const loginFn = async (variables: { email: string; password: string }) => {
 
 export const useLoginMutation = () => {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { login } = useAuth();
 
   return useMutation({
@@ -21,7 +22,7 @@ export const useLoginMutation = () => {
       const { token, user } = data.data;
       const authedUser = login(token, user);
       toast.success("Login successful");
-      navigate(roleHome(authedUser.role));
+      navigate(postLoginPath(authedUser.role, params.get("next")));
     },
     onError: (error: APIErrorResponse) => {
       const message = error.response?.data?.message || "Login failed";

@@ -13,11 +13,9 @@ import {
   TableHead,
   TableRow,
 } from "../ui/table";
-import { Pencil, Trash } from "lucide-react";
 import { useBookingLogsQuery } from "@/api/Booking Log/get-booking-log";
 import { useCreateBookingLogMutation } from "@/api/Booking Log/create-booking-log";
-import { useUpdateBookingLogMutation } from "@/api/Booking Log/update-booking-log";
-
+import { todayKey } from "@/lib/dates";
 
 type FormValues = {
   date: string;
@@ -28,30 +26,23 @@ type FormValues = {
 const StudentLogModal = () => {
   const { modalData } = useSnapshot(store);
 
-  console.log(modalData.id);
-  
-
   // Fetch booking logs
   const { data: logs, isLoading, isError, error } = useBookingLogsQuery(
     modalData?.id
   );
 
   // Mutations
-  const { mutate: createBookingLog } = useCreateBookingLogMutation();
-  const { mutate: updateBookingLog } = useUpdateBookingLogMutation(
-    modalData?.id
-  );
+  const { mutate: createBookingLog, isPending } = useCreateBookingLogMutation();
 
   // React Hook Form
   const {
     register,
     handleSubmit,
+    getValues,
     formState: { errors },
   } = useForm<FormValues>({
     defaultValues: {
-      date: modalData?.date
-        ? new Date(modalData.date).toISOString().split("T")[0]
-        : new Date().toISOString().split("T")[0],
+      date: todayKey(),
       startTime: modalData?.startTime || "",
       endTime: modalData?.endTime || "",
     },
@@ -83,20 +74,15 @@ const StudentLogModal = () => {
             <TableHead>Date</TableHead>
             <TableHead>Start Time</TableHead>
             <TableHead>End Time</TableHead>
-            {/* <TableHead className="text-right">Actions</TableHead> */}
           </TableRow>
         </TableHeader>
         <TableBody>
           {logs.map((log, index: number) => (
-            <TableRow key={log.id}>
+            <TableRow key={log._id ?? index}>
               <TableCell>{index + 1}</TableCell>
-              <TableCell>{new Date(log.date).toLocaleDateString()}</TableCell>
+              <TableCell>{new Date(log.date).toLocaleDateString("en-IN", { timeZone: "UTC" })}</TableCell>
               <TableCell>{log.startTime}</TableCell>
               <TableCell>{log.endTime}</TableCell>
-              {/* <TableCell className="flex gap-2 justify-end">
-                <Pencil className="w-4 h-4 cursor-pointer" />
-                <Trash className="w-4 h-4 cursor-pointer" />
-              </TableCell> */}
             </TableRow>
           ))}
         </TableBody>
@@ -107,7 +93,7 @@ const StudentLogModal = () => {
   return (
     <div className="p-6 rounded-2xl bg-white  ">
       <h1 className="text-3xl font-semibold mb-6 text-center text-gray-800">
-        {modalData?.type === "view" ? "View Logs" : "Register Log"}
+        {modalData?.type === "log" ? "View Logs" : "Register Log"}
       </h1>
 
       {modalData?.type === "log" ? (
@@ -149,7 +135,12 @@ const StudentLogModal = () => {
             <Input
               id="endTime"
               type="time"
-              {...register("endTime", { required: "End time is required" })}
+              {...register("endTime", {
+                required: "End time is required",
+                validate: (end) =>
+                  end > getValues("startTime") ||
+                  "End time must be after the start time",
+              })}
             />
             {errors.endTime && (
               <p className="text-red-500 text-sm">{errors.endTime.message}</p>
@@ -158,9 +149,10 @@ const StudentLogModal = () => {
 
           <Button
             type="submit"
+            disabled={isPending}
             className="w-full bg-blue-600 hover:bg-blue-700 text-white"
           >
-            Update Booking
+            Save log
           </Button>
         </form>
       )}

@@ -16,7 +16,7 @@ export const useApproveBookingMutation = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["bookings"] });
       qc.invalidateQueries({ queryKey: [PAYMENTS_KEY] });
-      toast.success("Booking approved — student & mentor notified");
+      toast.success("Booking approved");
     },
     onError: (e) => toast.error(errMessage(e, "Failed to approve booking")),
   });
@@ -31,7 +31,7 @@ export const useRejectBookingMutation = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["bookings"] });
       qc.invalidateQueries({ queryKey: [PAYMENTS_KEY] });
-      toast.success("Booking rejected — student notified");
+      toast.success("Booking rejected");
     },
     onError: (e) => toast.error(errMessage(e, "Failed to reject booking")),
   });

@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import PaginationControl from "@/components/ui/PaginationController";
 import { cn } from "@/lib/utils";
+import { todayKey } from "@/lib/dates";
 import { CalendarPlus, Phone } from "lucide-react";
 import {
   useEnquiriesQuery,
@@ -40,7 +41,6 @@ import {
   type EnquiryStatus,
 } from "@/api/enquiry/enquiry-api";
 
-const todayKey = () => new Date().toISOString().slice(0, 10);
 const fmtDate = (iso?: string | null) =>
   iso
     ? new Date(iso).toLocaleDateString("en-IN", {

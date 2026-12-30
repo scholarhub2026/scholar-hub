@@ -69,7 +69,7 @@ export const useCreateSettlementMutation = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [SETTLEMENTS_KEY] });
       qc.invalidateQueries({ queryKey: ["admin-invoices"] });
-      toast.success("Payout recorded — the mentor has been notified");
+      toast.success("Payout recorded");
     },
     onError: (e) => toast.error(errMessage(e, "Failed to record the payout")),
   });

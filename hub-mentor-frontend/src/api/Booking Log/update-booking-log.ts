@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 // API call
 const updateBookingLog = async ({ bookingId, logId, logData }) => {
-  const response = await axiosInstance.put(`/booking/${bookingId}/log/${logId}`, logData);
+  const response = await axiosInstance.put(`/bookingLog/${bookingId}/${logId}`, logData);
   return response.data.bookingLogs;
 };
 

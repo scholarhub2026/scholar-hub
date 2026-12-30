@@ -97,6 +97,9 @@ const EditBookings = () => {
               <SelectItem value="completed">Paid</SelectItem>
               <SelectItem value="pending">Pending</SelectItem>
               <SelectItem value="failed">Failed</SelectItem>
+              {booking.paymentStatus === "cancelled" && (
+                <SelectItem value="cancelled">Cancelled</SelectItem>
+              )}
             </SelectContent>
           </Select>
           {errors.paymentStatus && (
@@ -118,8 +121,12 @@ const EditBookings = () => {
             </SelectTrigger>
             <SelectContent className="w-full border border-gray-300 rounded-md">
               <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="approved">Awaiting teacher</SelectItem>
               <SelectItem value="confirmed">Confirmed</SelectItem>
               <SelectItem value="completed">Completed</SelectItem>
+              {booking.bookingStatus === "closed" && (
+                <SelectItem value="closed">Closed</SelectItem>
+              )}
               <SelectItem value="cancelled">Cancelled</SelectItem>
             </SelectContent>
           </Select>
@@ -151,6 +158,8 @@ const EditBookings = () => {
           <Label htmlFor="totalAmount">Total Amount (per period)</Label>
           <Input
             id="totalAmount"
+            type="number"
+            min={0}
             placeholder="Enter total amount"
             className="resize-none"
             {...register("totalAmount", { required: "Total Amount is required" })}

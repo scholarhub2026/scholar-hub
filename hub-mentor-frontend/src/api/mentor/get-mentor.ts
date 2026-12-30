@@ -22,17 +22,19 @@ export const useGetMentorQuery = ({
   id,
   page = 1,
   limit = 10,
-  type
+  type,
+  enabled = true,
 }: {
   id?: string;
   page?: number;
   limit?: number;
   type?: string;
+  enabled?: boolean;
 }) => {
   return useQuery({
     queryKey: ["mentor", { id, page, limit, type }],
     queryFn: fetchMentorFn,
-    enabled: !!id || page > 0, // only run if id exists or pagination is valid
+    enabled: enabled && (!!id || page > 0), // only run if id exists or pagination is valid
     refetchOnWindowFocus: false,
   });
 };

@@ -18,6 +18,7 @@ import { useGetMentorQuery } from "@/api/mentor/get-mentor";
 import { TutorData } from "@/types/mentors";
 import { Label } from "@/components/ui/label";
 import { Clock } from "lucide-react";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 
 const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -47,22 +48,13 @@ const MentorProfile = () => {
 
 
   const { data, isSuccess, isLoading } = useGetMentorQuery({ id });
-  const isAvailable=data?.data?.is_available;
 
 
   useEffect(() => {
-    console.log(data?.data?.selected_class);
     if (isSuccess) {
       setMentor(data.data);
     }
   }, [data]);
-
-  const stripBullets = (html) => {
-    return html?.replace(/<ul>/g, "") // remove <ul>
-      .replace(/<\/ul>/g, "")
-      .replace(/<li>/g, "<p>• ") // convert <li> to paragraph with a dot
-      .replace(/<\/li>/g, "</p>");
-  };
 
   if (!mentor) {
     // Still resolving the mentor — show a spinner, not a "not found" flash.
@@ -90,7 +82,8 @@ const MentorProfile = () => {
     );
   }
 
-  const strippedDetails = stripBullets(mentor.additional_details);
+  // A class or subject removed by the admin comes back as null.
+  const classes = (mentor.selected_class ?? []).filter((c) => c.class_id);
 
   return (
     <PortalPage>
@@ -134,11 +127,11 @@ const MentorProfile = () => {
                   {mentor.education_qualification}
                 </h2>
                 <div>
-                  {mentor.selected_class.length > 0 && (
+                  {classes.length > 0 && (
                     <>
                       {/* Show all classes */}
                       <h3 className="text-md text-muted-foreground mb-3">
-                        {mentor.selected_class.map((item, index) => (
+                        {classes.map((item, index) => (
                           <Badge
                             key={index}
                             variant="secondary"
@@ -153,8 +146,8 @@ const MentorProfile = () => {
                       <h3 className="text-md text-muted-foreground mb-3">
                         {[
                           ...new Set(
-                            mentor.selected_class.flatMap((item) =>
-                              item.subject.map((sub) => sub.subject_id.name)
+                            classes.flatMap((item) =>
+                              (item.subject ?? []).flatMap((sub) => sub.subject_id?.name ?? [])
                             )
                           ),
                         ].map((subject, index) => (
@@ -225,7 +218,7 @@ const MentorProfile = () => {
                   className="prose max-w-none ql-editor"
                   dangerouslySetInnerHTML={{
                     __html:
-                      mentor.additional_details ||
+                      sanitizeHtml(mentor.additional_details) ||
                       "<p>No details provided.</p>",
                   }}
                 />
@@ -312,14 +305,23 @@ const MentorProfile = () => {
                 <CardTitle>Enquire about classes</CardTitle>
               </CardHeader>
               <CardContent>
-                <Link to={`${base}/booking/${mentor._id}`} className="w-full">
-                  <button className="w-full rounded-lg bg-blue-600 p-3 text-white hover:bg-blue-700">
-                    Enquire Now
-                  </button>
-                </Link>
-                <p className="mt-3 text-center text-xs text-slate-400">
-                  No payment now — we'll contact you to arrange classes.
-                </p>
+                {mentor.is_available === false ? (
+                  <p className="text-center text-sm text-slate-500">
+                    {mentor.firstName} isn't accepting new students right now.
+                  </p>
+                ) : (
+                  <>
+                    <Link
+                      to={`${base}/booking/${mentor._id}`}
+                      className="block w-full rounded-lg bg-blue-600 p-3 text-center text-white hover:bg-blue-700"
+                    >
+                      Enquire Now
+                    </Link>
+                    <p className="mt-3 text-center text-xs text-slate-400">
+                      No payment now — we'll contact you to arrange classes.
+                    </p>
+                  </>
+                )}
               </CardContent>
             </Card>
           </div>

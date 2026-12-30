@@ -43,7 +43,7 @@ export const useTeacherAcceptMutation = () => {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [MENTOR_REQUESTS_KEY] });
       qc.invalidateQueries({ queryKey: ["bookings"] });
-      toast.success("Booking accepted — the student has been notified");
+      toast.success("Booking accepted");
     },
     onError: (e) => toast.error(errMessage(e, "Failed to accept the booking")),
   });

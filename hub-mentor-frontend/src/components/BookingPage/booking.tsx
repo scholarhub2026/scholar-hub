@@ -20,14 +20,22 @@ const Label = ({ children }: { children: React.ReactNode }) => (
 const Booking = ({ mentor, setFormData, formData }) => {
   if (!mentor) return <p>No mentor data available</p>;
 
+  // A class or subject the admin deleted comes back as null: leave it out.
+  const mentorClasses = (mentor.selected_class ?? [])
+    .filter((item) => item.class_id)
+    .map((item) => ({
+      ...item,
+      subject: (item.subject ?? []).filter((sub) => sub.subject_id),
+    }));
+
   const syllabusList = [
     ...new Set(
-      mentor.selected_class.map((item) => item.class_id.syllabus).filter(Boolean),
+      mentorClasses.map((item) => item.class_id.syllabus).filter(Boolean),
     ),
   ];
 
   const filteredClasses = formData.selectedSyllabus
-    ? mentor.selected_class.filter(
+    ? mentorClasses.filter(
         (item) => item.class_id.syllabus === formData.selectedSyllabus,
       )
     : [];

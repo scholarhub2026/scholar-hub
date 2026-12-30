@@ -1,3 +1,4 @@
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { FormProvider, useForm } from "react-hook-form";
@@ -187,7 +188,7 @@ const ProfilePage = () => {
                     <div className="text-xs uppercase tracking-wide text-slate-400">About</div>
                     <div
                       className="prose prose-sm mt-1 max-w-none text-slate-600"
-                      dangerouslySetInnerHTML={{ __html: mentor.additional_details }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(mentor.additional_details) }}
                     />
                   </div>
                 )}

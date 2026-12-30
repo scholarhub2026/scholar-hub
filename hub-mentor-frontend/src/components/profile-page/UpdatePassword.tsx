@@ -33,13 +33,12 @@ const UpdatePassword = () => {
   const { data } = useGetMentorQuery({
     id: userId,
     page: 1,
-    limit: 1000000000,
-    type: "approve",
+    enabled: role === "mentor" && !!userId, // only mentors have a mentor record
   });
 
   // ✅ Correct useEffect dependency (only data)
   useEffect(() => {
-    setIsAvailable(data?.data?.is_available);
+    setIsAvailable(data?.data?.is_available ?? false);
   }, [data]);
 
   // ✅ Clean checkbox handler
@@ -85,18 +84,19 @@ const UpdatePassword = () => {
             {/* Password Fields */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <Label className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="new-password" className="block text-sm font-medium text-gray-700 mb-2">
                   <User className="inline w-4 h-4 mr-2" />
                   Password
                 </Label>
 
                 <Input
+                  id="new-password"
                   type="password"
                   {...register("password", {
                     required: "Password is required",
                     pattern: {
                       value:
-                        /^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/,
+                        /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d\s]).{8,}$/,
                       message:
                         "Password must be at least 8 characters long, include one uppercase letter, one number, and one special character",
                     },
@@ -112,12 +112,13 @@ const UpdatePassword = () => {
               </div>
 
               <div>
-                <Label className="block text-sm font-medium text-gray-700 mb-2">
+                <Label htmlFor="confirm-password" className="block text-sm font-medium text-gray-700 mb-2">
                   <User className="inline w-4 h-4 mr-2" />
                   Confirm Password
                 </Label>
 
                 <Input
+                  id="confirm-password"
                   type="password"
                   {...register("confirmPassword", {
                     required: "Confirm Password is required",
@@ -155,6 +156,7 @@ const UpdatePassword = () => {
                 </div>
                 <input
                   type="checkbox"
+                  aria-label="Accepting bookings"
                   checked={isAvailable}
                   onChange={handleCheckboxChange}
                   className="h-5 w-5 cursor-pointer accent-primary"

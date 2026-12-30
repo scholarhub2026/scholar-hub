@@ -18,14 +18,14 @@ import {
   SelectValue,
 } from "../ui/select";
 
-const STATUS_OPTIONS = ["PENDING", "IN PROGRESS", "COMPLETED", "CANCELLED"];
+const STATUS_OPTIONS = ["PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
 
 const StatusUpdate = () => {
   const snap = useSnapshot(store);
   const id = snap.modalData 
 
-  const { data, isSuccess } = useGetInqueryQuery(id);
-  const { mutate } = useUpdateInqueryMutation(id);
+  const { data, isSuccess } = useGetInqueryQuery({ id });
+  const { mutate, isPending } = useUpdateInqueryMutation(id);
 
   const userDetails = data?.data;
 
@@ -70,7 +70,7 @@ const StatusUpdate = () => {
                 <SelectContent>
                   {STATUS_OPTIONS.map((status) => (
                     <SelectItem key={status} value={status}>
-                      {status}
+                      {status.replace("_", " ")}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -85,6 +85,7 @@ const StatusUpdate = () => {
 
         <Button
           type="submit"
+          disabled={isPending}
           className="w-full bg-blue-600 hover:bg-blue-700 text-white"
         >
           Submit

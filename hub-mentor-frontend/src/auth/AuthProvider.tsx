@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "@/lib/axios";
 import { onForceLogout } from "./authEvents";
 import { ROLES, type Role } from "@/config/roles";
@@ -57,6 +58,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
+  const queryClient = useQueryClient();
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
@@ -65,12 +67,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const login = useCallback((token: string, rawUser: unknown): AuthUser => {
+    // Never show the previous account's cached data to the next one.
+    queryClient.clear();
     localStorage.setItem(TOKEN_KEY, token);
     const normalized = normalizeUser(rawUser);
     setUser(normalized);
     setStatus("authenticated");
     return normalized;
-  }, []);
+  }, [queryClient]);
 
   const refresh = useCallback(async () => {
     const token = localStorage.getItem(TOKEN_KEY);

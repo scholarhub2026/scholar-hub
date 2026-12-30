@@ -23,7 +23,7 @@ const LoginCard = () => {
     watch,
     formState: { errors },
   } = useForm<TLoginFormValues>();
-  const {mutate}=useLoginMutation();
+  const { mutate, isPending } = useLoginMutation();
   const onSubmit = (data: TLoginFormValues) => {
     mutate(data)
     
@@ -53,15 +53,6 @@ const LoginCard = () => {
             />
           </div>
           <div className="space-y-2">
-            <div className="flex ">
-              {/* <Label htmlFor="password">Password</Label> */}
-              <Link
-                to="/forgot-password"
-                className="text-xs text-primary hover:underline"
-              >
-                {/* Forgot password? */}
-              </Link>
-            </div>
             <PasswordField register={register} fieldname="password" errors={errors} watch={watch} isLogin/>
           </div>
           {/* <div className="flex items-center space-x-2">
@@ -76,7 +67,7 @@ const LoginCard = () => {
           </div> */}
         </CardContent>
         <CardFooter className="flex flex-col">
-          <Button type="submit" className="h-11 w-full text-base shadow-md shadow-primary/20">
+          <Button type="submit" disabled={isPending} className="h-11 w-full text-base shadow-md shadow-primary/20">
             Sign In
           </Button>
           <div className="mt-6 text-center text-sm text-muted-foreground">

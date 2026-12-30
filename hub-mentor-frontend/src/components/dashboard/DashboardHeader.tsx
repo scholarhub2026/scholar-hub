@@ -12,7 +12,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { Bell, MenuIcon } from "lucide-react";
+import { MenuIcon } from "lucide-react";
 import Sidebar, { NAVIGATION } from "./Sidebar";
 import { useAuth } from "@/auth/AuthProvider";
 import { roleBase, type RoleSlug } from "@/config/roles";
@@ -78,11 +78,6 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({ userRole, userName })
         </div>
 
         <div className="flex items-center gap-1.5">
-          <Button variant="ghost" size="icon" className="relative text-slate-500">
-            <Bell className="h-5 w-5" />
-            <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand-orange" />
-          </Button>
-
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className="flex items-center gap-2.5 rounded-full p-1 pr-2 transition hover:bg-slate-100">
@@ -108,7 +103,8 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({ userRole, userName })
 
               <DropdownMenuSeparator />
 
-              {user?.id && (
+              {/* Only mentors have a profile page. */}
+              {userRole === "mentor" && user?.id && (
                 <DropdownMenuItem asChild>
                   <Link to={`${base}/profile/${user.id}`}>Profile</Link>
                 </DropdownMenuItem>

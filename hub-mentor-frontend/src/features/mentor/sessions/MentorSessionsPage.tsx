@@ -29,7 +29,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import PaginationControl from "@/components/ui/PaginationController";
 import { cn } from "@/lib/utils";
+import { todayKey } from "@/lib/dates";
 import { Plus, Pencil, Trash2, CalendarPlus } from "lucide-react";
 import { useAuth } from "@/auth/AuthProvider";
 import { useBookingsQuery } from "@/api/booking/getBookings";
@@ -42,7 +44,6 @@ import {
   type SessionStatus,
 } from "@/api/sessions/sessions-api";
 
-const todayKey = () => new Date().toISOString().slice(0, 10);
 
 const fmtDate = (d?: string) =>
   d
@@ -80,6 +81,8 @@ type ConfirmedBooking = {
   _id: string;
   bookingStatus?: string;
   bookingType?: string;
+  classStartDate?: string;
+  paymentFrequency?: string;
   studentName?: string;
   selectedSubjects?: string[];
   selectedClass?: { class_id?: { class?: string }; subject?: ClassSubject[] };
@@ -317,6 +320,7 @@ const MentorSessionsPage = () => {
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                aria-label="Edit session"
                                 onClick={() => openEdit(s)}
                               >
                                 <Pencil className="h-4 w-4" />
@@ -324,6 +328,7 @@ const MentorSessionsPage = () => {
                               <Button
                                 variant="ghost"
                                 size="sm"
+                                aria-label="Delete session"
                                 onClick={() => setDeleting(s)}
                               >
                                 <Trash2 className="h-4 w-4 text-red-500" />
@@ -341,6 +346,12 @@ const MentorSessionsPage = () => {
             )}
           </CardContent>
         </Card>
+
+        <PaginationControl
+          currentPage={page}
+          totalPages={data?.pagination?.totalPages ?? 1}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Log / edit session dialog */}
@@ -387,6 +398,8 @@ const MentorSessionsPage = () => {
                       confirmedBookings.map((b) => (
                         <SelectItem key={b._id} value={b._id}>
                           {b.studentName} — {b.selectedClass?.class_id?.class ?? "class"}
+                          {b.classStartDate && ` · from ${fmtDate(b.classStartDate)}`}
+                          {b.paymentFrequency && ` · ${b.paymentFrequency}`}
                         </SelectItem>
                       ))
                     )}
