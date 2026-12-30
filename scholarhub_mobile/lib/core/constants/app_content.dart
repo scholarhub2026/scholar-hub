@@ -12,7 +12,7 @@ class AppContent {
   static const String tagline = 'Empowering Young Minds, One Lesson at a Time';
 
   // Contact (from web `data/index.ts`)
-  static const String email = 'scholahub25@gmail.com';
+  static const String email = 'scholarhub25@gmail.com';
   static const String phone1 = '7558965182';
   static const String phone2 = '9447326335';
   static const String website = 'www.scholarhub.live';
