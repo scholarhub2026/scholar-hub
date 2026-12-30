@@ -153,17 +153,16 @@ describe('Booking flow', () => {
       const bookingId = created.body.newBooking._id
       const res = await request(app)
         .put(`/api/booking/${bookingId}`)
-        .set('Authorization', student.token)
+        .set('Authorization', (await seedAdmin()).token)
         .send({ paymentStatus: 'completed', bookingStatus: 'confirmed', transactionId: 'pay_123' })
       expect(res.status).toBe(200)
       expect(res.body.updatedBooking.paymentStatus).toBe('completed')
     })
 
     it('404s on an unknown booking id', async () => {
-      const { student } = await scenario()
       const res = await request(app)
         .put('/api/booking/64b64b64b64b64b64b64b64b')
-        .set('Authorization', student.token)
+        .set('Authorization', (await seedAdmin()).token)
         .send({ paymentStatus: 'completed' })
       expect(res.status).toBe(404)
     })
@@ -210,7 +209,7 @@ describe('Booking flow', () => {
       const { student, bookingId } = await makeBooking()
       await request(app)
         .put(`/api/booking/${bookingId}`)
-        .set('Authorization', student.token)
+        .set('Authorization', (await seedAdmin()).token)
         .send({ paymentStatus: 'completed' })
       const res = await request(app)
         .patch(`/api/booking/${bookingId}/cancel`)

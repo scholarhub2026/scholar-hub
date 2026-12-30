@@ -24,6 +24,15 @@ export const createSubject = catchAsync(async (req: Request, res: Response) => {
     type,
   });
 
+  // Deleted/inactive subjects are hidden everywhere, so adding the same name
+  // again must bring it back rather than fail on a subject nobody can see.
+  if (isExist && !isExist.isActive) {
+    isExist.isActive = true;
+    await isExist.save();
+    return res
+      .status(201)
+      .json({ message: 'Subject created successfully', data: isExist });
+  }
   if (isExist) {
     return res.status(409).json({ message: 'Subject already exists' });
   }
@@ -42,25 +51,35 @@ export const createSubject = catchAsync(async (req: Request, res: Response) => {
 
 export const updateSubject = catchAsync(async (req: Request, res: Response) => {
   const { id } = req.params
-  const { name } = req.body
+  const { name, isActive } = req.body
 
   if (!id || !mongooseIdValidator(id))
-    return res.status(401).json({ message: 'Provide the id or invalid id' })
+    return res.status(400).json({ message: 'Provide the id or invalid id' })
   if (!name)
-    return res.status(401).json({ message: 'Provide the subject for update' })
+    return res.status(400).json({ message: 'Provide the subject for update' })
 
-  const isExist = await SubjectModel.findOne({ name: name.toLowerCase() })
+  const current = await SubjectModel.findById(id)
+  if (!current) return res.status(404).json({ message: 'Subject not found' })
+
+  const isExist = await SubjectModel.findOne({
+    _id: { $ne: id },
+    name: name.toLowerCase(),
+    type: current.type,
+  })
   if (isExist)
-    return res.status(401).json({ message: 'This subject is already exist' })
+    return res.status(409).json({ message: 'This subject is already exist' })
 
   const updatedSubject = await SubjectModel.findByIdAndUpdate(
     id,
-    { name: name.toLowerCase() },
+    {
+      name: name.toLowerCase(),
+      ...(typeof isActive === 'boolean' ? { isActive } : {}),
+    },
     { new: true }
   )
   if (!updatedSubject)
     return res
-      .status(401)
+      .status(400)
       .json({ message: 'Something went wrong while update' })
 
   return res
@@ -77,7 +96,6 @@ export const getSubjects = async (
     const limit = parseInt(req.query.limit as string) || 10
     const id = req.params.id
     const type = req.params.type
-    console.log('id', id, 'type', type)
 
     if (type && type != 'subject' && type != 'syllabus') {
       return res.status(400).json({ message: 'Invalid type provided' })
@@ -122,7 +140,7 @@ export const deleteSubject = catchAsync(
     const { id } = req.params
 
     if (!id || !mongooseIdValidator(id))
-      return res.status(401).json({ message: 'Provide the id or invalid id' })
+      return res.status(400).json({ message: 'Provide the id or invalid id' })
 
     const subject = await SubjectModel.findByIdAndUpdate(
       id,
@@ -133,8 +151,8 @@ export const deleteSubject = catchAsync(
     )
     if (!subject)
       return res
-        .status(401)
-        .json({ message: 'Something went wrong while delete' })
+        .status(404)
+        .json({ message: 'Subject not found' })
 
     return res
       .status(200)

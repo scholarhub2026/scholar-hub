@@ -47,8 +47,6 @@ export const getInqueryForm = catchAsync(
     const page = parseInt(req.query.page as string) || 1
     const limit = parseInt(req.query.limit as string) || 10
     const id = req.params.id
-    console.log('id', id);
-    
 const idValidate= mongooseIdValidator(id)
     if (id && idValidate) {
       const inqueryData = await InqueryFormModal.findById(id)
@@ -64,11 +62,11 @@ const idValidate= mongooseIdValidator(id)
       })
     }
 
-    const result = await paginate(InqueryFormModal, {}, page, limit)
+    const result = await paginate(InqueryFormModal, {}, page, limit, undefined, undefined, {
+      _id: -1, // newest first
+    })
 
     if (!result) {
-      console.log(result)
-
       return res.status(404).json({
         message: 'No inquery forms available',
       })
@@ -118,7 +116,17 @@ export const updateInqueryForm = catchAsync(
       })
     }
 
-    const updatedData = await InqueryFormModal.findByIdAndUpdate(id, req.body, {
+    // The web app used to send "IN PROGRESS", which isn't a valid status.
+    const update = { ...req.body }
+    if (typeof update.status === 'string') {
+      update.status = update.status.trim().replace(/\s+/g, '_').toUpperCase()
+      const allowed = InqueryFormModal.schema.path('status').options.enum as string[]
+      if (!allowed.includes(update.status)) {
+        return res.status(400).json({ message: 'Invalid status' })
+      }
+    }
+
+    const updatedData = await InqueryFormModal.findByIdAndUpdate(id, update, {
       new: true,
     })
 

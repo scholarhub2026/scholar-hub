@@ -45,9 +45,15 @@ export const createEnquiryController = catchAsync(
     const mentor = await Auth.findOne({
       _id: req.body.mentorId,
       role: 'TUTOR',
-    }).select('firstName lastName')
+    }).select('firstName lastName is_available')
     if (!mentor) {
       return res.status(404).json({ message: 'Mentor not found' })
+    }
+    // The mentor's own "Accepting bookings" switch.
+    if (mentor.is_available === false) {
+      return res.status(409).json({
+        message: 'This mentor is not accepting new students right now.',
+      })
     }
     const mentorName =
       `${mentor.firstName ?? ''} ${mentor.lastName ?? ''}`.trim() || 'the mentor'

@@ -25,7 +25,7 @@ export const createClasses = catchAsync(async (req: Request, res: Response) => {
     })
   }
  
-  const isEcistingSorder=await ClassModal.findOne({sortOrder:req.body.sortOrder})
+  const isEcistingSorder=await ClassModal.findOne({sortOrder:req.body.sortOrder, isActive:true})
   if(isEcistingSorder){
     return res.status(400).json({
       message: 'Sort order must be unique',
@@ -62,7 +62,10 @@ export const getClasses = catchAsync(async (req: Request, res: Response) => {
       data: classData,
     })
   }
-  const result = await paginate(ClassModal, { isActive: true }, page, limit,"subjects.subjectId")
+  const result = await paginate(ClassModal, { isActive: true }, page, limit, "subjects.subjectId", undefined, {
+    sortOrder: 1,
+    _id: 1,
+  })
   if (!result.data || result.data.length === 0) {
   return res.status(200).json({
     message: 'No classes available',

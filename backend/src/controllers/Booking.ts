@@ -33,6 +33,8 @@ import {
 import { PricingError } from '../utils/pricingEngine'
 import { resolveRatesForBooking } from '../utils/rateResolution'
 import Enquiry from '../models/Enquiry'
+import Payment from '../models/Payment'
+import { escapeRegex } from '../utils/escapeRegex'
 
 export const createBookingController = async (req, res) => {
   try {
@@ -52,7 +54,6 @@ export const createBookingController = async (req, res) => {
       'phone',
     ])
     if (validation) {
-      console.log(validation)
       return res.status(400).json({
         message: 'Please provide all required fields',
         error: validation,
@@ -60,6 +61,16 @@ export const createBookingController = async (req, res) => {
     }
 
     req.body.paymentStatus = 'pending'
+
+    // The mentor's own "Accepting bookings" switch.
+    if (
+      mongooseIdValidator(req.body.mentorId) &&
+      (await Auth.exists({ _id: req.body.mentorId, is_available: false }))
+    ) {
+      return res.status(409).json({
+        message: 'This mentor is not accepting new students right now.',
+      })
+    }
 
     if (!['full', 'individual', 'multiple'].includes(req.body.bookingType)) {
       return res
@@ -185,7 +196,7 @@ export const createBookingController = async (req, res) => {
       const newStudentDetails = await Auth.create({
         firstName: req.body.studentName,
         email: req.body.email,
-        phone: req.body.phone,
+        phoneNumber: req.body.phone,
         role: 'STUDENT',
         password: await encryptPassword(tempPassword),
       })
@@ -473,7 +484,7 @@ export const adminCreateBookingController = catchAsync(async (req, res) => {
     const created = await Auth.create({
       firstName: body.studentName,
       email,
-      phone: body.phone,
+      phoneNumber: String(body.phone).trim(),
       role: 'STUDENT',
       password: await encryptPassword(tempPassword),
     })
@@ -721,6 +732,22 @@ export const getBookingsForAdmin = async (req, res) => {
 
     const skip = (Number(page) - 1) * Number(limit)
 
+    // Search in the database, before paging, so matches on later pages are found.
+    const term = String(search).trim()
+    if (term) {
+      const rx = new RegExp(escapeRegex(term), 'i')
+      const people = await Auth.find({
+        $or: [{ firstName: rx }, { lastName: rx }, { email: rx }],
+      }).distinct('_id')
+      filter.$or = [
+        { studentName: rx },
+        { email: rx },
+        { phone: rx },
+        { studentId: { $in: people } },
+        { mentorId: { $in: people } },
+      ] as FilterQuery<IBooking>[]
+    }
+
     // Fetch all matching bookings with student + mentor info
     const bookings = await Booking.find(filter)
       .populate('studentId', 'firstName email phone')
@@ -729,20 +756,7 @@ export const getBookingsForAdmin = async (req, res) => {
       .skip(skip)
       .limit(Number(limit))
 
-    // Simple in-memory search filter
-    const searchLower = search.toLowerCase()
-    const filteredBookings = bookings.filter(b =>
-      [
-        b.studentId?.firstName,
-        b.studentId?.email,
-        b.mentorId?.firstName,
-        b.mentorId?.email,
-      ]
-        .filter(Boolean)
-        .some(val => val.toLowerCase().includes(searchLower))
-    )
-
-    if (!filteredBookings.length) {
+    if (!bookings.length) {
       return res
         .status(202)
         .json({ bookings: [], message: 'No bookings found' })
@@ -753,7 +767,7 @@ export const getBookingsForAdmin = async (req, res) => {
 
     return res.status(200).json({
       message: 'Bookings retrieved successfully',
-      bookings: filteredBookings,
+      bookings,
       pagination: {
         currentPage: Number(page),
         totalPages,
@@ -782,9 +796,22 @@ export const getMentorEarningsController = catchAsync(async (req, res) => {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
   const sumGroup = { _id: null, total: { $sum: '$totalAmount' }, sessions: { $sum: 1 } }
 
-  const [completed, monthly, pending, recent] = await Promise.all([
+  // Fees are collected by the admin into the Payment ledger; only old online
+  // bookings carry paymentStatus 'completed'. Count each booking once.
+  const bookingIds = await Booking.find({ mentorId: mid }).distinct('_id')
+  const ledger = { bookingId: { $in: bookingIds }, status: 'recorded' }
+  const ledgerGroup = { _id: null, total: { $sum: '$amount' }, sessions: { $sum: 1 } }
+  const inLedger = await Payment.find(ledger).distinct('bookingId')
+
+  const [completed, monthly, pending, recent, collected, collectedMonth] = await Promise.all([
     Booking.aggregate([
-      { $match: { mentorId: mid, paymentStatus: 'completed' } },
+      {
+        $match: {
+          mentorId: mid,
+          paymentStatus: 'completed',
+          _id: { $nin: inLedger },
+        },
+      },
       { $group: sumGroup },
     ]),
     Booking.aggregate([
@@ -792,6 +819,7 @@ export const getMentorEarningsController = catchAsync(async (req, res) => {
         $match: {
           mentorId: mid,
           paymentStatus: 'completed',
+          _id: { $nin: inLedger },
           createdAt: { $gte: monthStart },
         },
       },
@@ -805,15 +833,20 @@ export const getMentorEarningsController = catchAsync(async (req, res) => {
       .select('studentName totalAmount createdAt sessionMode bookingType')
       .sort({ createdAt: -1 })
       .limit(10),
+    Payment.aggregate([{ $match: ledger }, { $group: ledgerGroup }]),
+    Payment.aggregate([
+      { $match: { ...ledger, collectedAt: { $gte: monthStart } } },
+      { $group: ledgerGroup },
+    ]),
   ])
 
   return res.status(200).json({
     message: 'Earnings retrieved successfully',
     data: {
-      totalEarnings: completed[0]?.total ?? 0,
-      totalSessions: completed[0]?.sessions ?? 0,
-      thisMonthEarnings: monthly[0]?.total ?? 0,
-      thisMonthSessions: monthly[0]?.sessions ?? 0,
+      totalEarnings: (completed[0]?.total ?? 0) + (collected[0]?.total ?? 0),
+      totalSessions: (completed[0]?.sessions ?? 0) + (collected[0]?.sessions ?? 0),
+      thisMonthEarnings: (monthly[0]?.total ?? 0) + (collectedMonth[0]?.total ?? 0),
+      thisMonthSessions: (monthly[0]?.sessions ?? 0) + (collectedMonth[0]?.sessions ?? 0),
       pendingEarnings: pending[0]?.total ?? 0,
       pendingSessions: pending[0]?.sessions ?? 0,
       recent,
@@ -829,8 +862,6 @@ export const generatePaymentLink = async (req, res) => {
   try {
         const { amount, name, email, contact, orderId } = req.body;
 
-        console.log(req.body);
-        
         const paymentLink = await razorpay.paymentLink.create({
       amount: amount * 100, // in paise
       currency: "INR",

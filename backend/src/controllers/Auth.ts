@@ -125,7 +125,7 @@ export const signInController = catchAsync(
   async (req: Request, res: Response) => {
     const error = validateRequiredFeilds(req.body, ['email', 'password'])
     if (error) {
-      res.status(400).json({ message: error })
+      return res.status(400).json({ message: error })
     }
 
     const user = await AuthModal.findOne({
@@ -288,14 +288,14 @@ export const updateUserController = catchAsync(
     const { id } = req.params
 
     if (!req.body || Object.keys(req.body).length === 0)
-      return res.status(401).json({ message: 'Nothing to update the feild' })
+      return res.status(400).json({ message: 'Nothing to update the feild' })
 
 
-    if (req.body.is_available) {
+    if (typeof req.body.is_available === 'boolean') {
   try {
     const updateStatus = await AuthModal.findByIdAndUpdate(
       id,
-      { is_available: !req.body.is_available },
+      { is_available: req.body.is_available },
       { new: true }
     );
 
@@ -320,7 +320,7 @@ export const updateUserController = catchAsync(
     }
     if (emailVerified === true || emailVerified === false)
       return res
-        .status(401)
+        .status(403)
         .json({ message: 'You do not have the permission to update ' })
     // Check if email or phone number already exists for another user
 
@@ -343,20 +343,18 @@ export const updateUserController = catchAsync(
       }
       const { otp, otpExpiry } = generateOTP()
       emailOtp = { hash: await encryptPassword(otp), expiry: otpExpiry }
-      await sendMail(
-        email,
-        'Your OTP code from Scholar hub',
-        "otp",
-        otp
+      // Like sign-up: a mail outage must not block the change itself.
+      await sendMail(email, 'Your OTP code from Scholar hub', 'otp', otp).catch(
+        (err: any) => console.error('❌ Error sending verification email:', err.message)
       )
     }
 
     if (password) {
       if (!confirmPassword)
-        return res.status(401).json({ message: 'Enter the confirmPassword' })
+        return res.status(400).json({ message: 'Enter the confirmPassword' })
       if (password != confirmPassword)
         return res
-          .status(401)
+          .status(400)
           .json({ message: 'Password and confirmPassword want to be same' })
       securePass = await encryptPassword(password)
     }
@@ -401,8 +399,8 @@ export const verifyEmailOTPController = catchAsync(
     const { otp } = req.body || {}
     const { id } = req.params
 
-    if (!otp) return res.status(401).json({ message: 'Provide the otp' })
-    if (!id) return res.status(401).json({ message: 'Provide the Id ' })
+    if (!otp) return res.status(400).json({ message: 'Provide the otp' })
+    if (!id) return res.status(400).json({ message: 'Provide the Id ' })
 
     const user = await AuthModal.findById(id)
     if (!user) return res.status(404).json({ message: 'User not found' })
@@ -412,8 +410,8 @@ export const verifyEmailOTPController = catchAsync(
 
     if (!(await verifyOTP(user.emailVerificationOTP, otp, user.otpExpiry)))
       return res
-        .status(401)
-        .json({ message: 'Invalid password or OTP expired' })
+        .status(400)
+        .json({ message: 'That code is wrong or has expired' })
 
     user.emailVerified = true
     user.emailVerificationOTP = undefined

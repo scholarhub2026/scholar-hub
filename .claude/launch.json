@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "test-api",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "backend", "run", "dev:test"],
+      "port": 5050
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["VITE_API_BASE_URL=http://localhost:5050/api", "npm", "--prefix", "hub-mentor-frontend", "run", "dev"],
+      "port": 8080
+    }
+  ]
+}

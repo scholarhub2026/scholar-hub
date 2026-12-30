@@ -37,6 +37,23 @@ describe('Auth flow', () => {
       expect(verify.status).toBe(201)
     })
 
+    it('uses the fixed test code only when DEV_OTP_CODE is a 6-digit value', async () => {
+      const signUpCode = async (email: string, phoneNumber: string) => {
+        await request(app).post('/api/auth/signin').send({
+          email, phoneNumber, firstName: 'Dev', lastName: 'User', password: 'Password123',
+        })
+        return sentMails.find(m => m.to === email)?.data
+      }
+      try {
+        process.env.DEV_OTP_CODE = '246810'
+        expect(await signUpCode('devotp1@test.com', '9990006661')).toBe('246810')
+        process.env.DEV_OTP_CODE = 'yes'
+        expect(await signUpCode('devotp2@test.com', '9990006662')).toMatch(/^\d{6}$/)
+      } finally {
+        delete process.env.DEV_OTP_CODE
+      }
+    })
+
     it('does not write the login token to the logs', async () => {
       const log = vi.spyOn(console, 'log')
       try {

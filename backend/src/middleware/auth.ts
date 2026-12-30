@@ -84,19 +84,25 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
 }
 
 /**
- * For `/:id` account routes: the caller must BE that user, or an admin. Use after
- * `requireAuth`. Blocks with 401/403 only when enforcement is on.
+ * For routes whose URL carries a user id (`param`): the caller must BE that user,
+ * or an admin. Use after `requireAuth`. Blocks with 401/403 only when enforcement
+ * is on.
  */
-export const requireSelfOrAdmin: RequestHandler = async (req, res, next) => {
-  const r = req as AuthedRequest
-  await resolveUser(r)
-  if (!isEnforced()) return next()
-  if (!r.user) return res.status(401).json({ message: 'Unauthorized' })
-  if (r.user.role !== 'ADMIN' && r.user._id !== req.params.id) {
-    return res.status(403).json({ message: 'Forbidden' })
+export const requireSelfOrAdminBy =
+  (param: string): RequestHandler =>
+  async (req, res, next) => {
+    const r = req as AuthedRequest
+    await resolveUser(r)
+    if (!isEnforced()) return next()
+    if (!r.user) return res.status(401).json({ message: 'Unauthorized' })
+    if (r.user.role !== 'ADMIN' && r.user._id !== req.params[param]) {
+      return res.status(403).json({ message: 'Forbidden' })
+    }
+    next()
   }
-  next()
-}
+
+/** The common case: `/:id` account routes. */
+export const requireSelfOrAdmin: RequestHandler = requireSelfOrAdminBy('id')
 
 /** Require one of the given roles. Blocks with 401/403 only when enforcement is on. */
 export const requireRole = (...roles: string[]): RequestHandler => {

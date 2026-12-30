@@ -9,6 +9,7 @@ process.env.ACCESS_TOKEN_SECRET = 'test-access-secret'
 process.env.REFRESH_TOKEN_SECRET = 'test-refresh-secret'
 process.env.RAZORPAY_KEY_ID = 'rzp_test_key'
 process.env.RAZORPAY_SECRET_KEY = 'rzp_test_secret'
+process.env.RAZORPAY_WEBHOOK_SECRET = 'rzp_webhook_test'
 process.env.FRONTEND_URL = 'https://test.scholarhub.live'
 process.env.CORS_ORIGINS = 'http://localhost:5173'
 

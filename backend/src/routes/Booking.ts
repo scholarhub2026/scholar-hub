@@ -13,7 +13,7 @@ import crypto from 'crypto';
 import Booking from '../models/Booking';
 import { rewardReferralOnBooking } from '../utils/referral';
 import { log } from 'console';
-import { requireAuth, requireRole } from '../middleware/auth';
+import { requireAuth, requireRole, requireSelfOrAdminBy } from '../middleware/auth';
 
 
 export const BookingRouter = Router();
@@ -25,7 +25,7 @@ BookingRouter.post('/quote', requireAuth, requireRole('STUDENT'), quoteBookingCo
 // Admin creates a confirmed flat-fee booking from an enquiry (must sit above
 // the '/:studentId' catch-all).
 BookingRouter.post('/admin', requireAuth, requireRole('ADMIN'), adminCreateBookingController);
-BookingRouter.get('/mentor/:mentorId/earnings', requireAuth, requireRole('TUTOR','ADMIN'), getMentorEarningsController);
+BookingRouter.get('/mentor/:mentorId/earnings', requireAuth, requireRole('TUTOR','ADMIN'), requireSelfOrAdminBy('mentorId'), getMentorEarningsController);
 // Manual payment collection (admin). NOTE: '/payments/due' MUST stay above the
 // 'GET /:studentId' catch-all or it would be swallowed as a studentId.
 BookingRouter.get('/payments/due', requireAuth, requireRole('ADMIN'), getDuePaymentsController);
@@ -39,8 +39,8 @@ BookingRouter.patch('/:bookingId/teacher-decline', requireAuth, requireRole('TUT
 BookingRouter.patch('/:bookingId/complete', requireAuth, requireRole('ADMIN'), completeBookingController);
 BookingRouter.patch('/:bookingId/close', requireAuth, requireRole('ADMIN'), closeBookingController);
 BookingRouter.post('/:bookingId/payments', requireAuth, requireRole('ADMIN'), recordPaymentController);
-BookingRouter.get('/:studentId', requireAuth, getBookingsForAdmin); // controller role-filters
-BookingRouter.put('/:bookingId', requireAuth, updateBookingController);
+BookingRouter.get('/:studentId', requireAuth, requireSelfOrAdminBy('studentId'), getBookingsForAdmin); // own list only; controller role-filters
+BookingRouter.put('/:bookingId', requireAuth, requireRole('ADMIN'), updateBookingController);
 BookingRouter.patch('/:bookingId/cancel', requireAuth, cancelBookingController); // owner or admin (checked in controller)
 BookingRouter.delete('/:bookingId', requireAuth, requireRole('ADMIN'), deleteBookingController);
 BookingRouter.post('/create-payment-link', requireAuth, requireRole('STUDENT'), generatePaymentLink);
@@ -49,7 +49,9 @@ BookingRouter.post('/create-payment-link', requireAuth, requireRole('STUDENT'), 
 BookingRouter.post('/razorpay/webhook',async(req,res)=>{
     log('Received webhook event');
     try {
-         const secret = "6P.MqK78H!eN.xe";
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    // Online payments are switched off unless this is configured.
+    if (!secret) return res.status(503).json({ message: 'Online payments are not enabled' });
     const signature = req.headers["x-razorpay-signature"];
     const body = req.body.toString(); // important!
 

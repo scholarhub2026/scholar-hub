@@ -6,6 +6,8 @@ import { validateRequiredFeilds, mongooseIdValidator } from '../utils/validateFe
 import Review from '../models/Review'
 import Booking from '../models/Booking'
 import Auth from '../models/Auth'
+import type { AuthedRequest } from '../middleware/auth'
+import { escapeRegex } from '../utils/escapeRegex'
 
 /**
  * Recompute a mentor's average rating from all its reviews and persist it on
@@ -52,6 +54,11 @@ export const createReviewController = catchAsync(
 
     if (!mongooseIdValidator(studentId) || !mongooseIdValidator(mentorId)) {
       return res.status(400).json({ message: 'Invalid studentId or mentorId' })
+    }
+    // A student can only review as themselves.
+    const { user } = req as AuthedRequest
+    if (user && user._id !== String(studentId)) {
+      return res.status(403).json({ message: 'You can only post your own review.' })
     }
     if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
       return res.status(400).json({ message: 'Rating must be between 1 and 5' })
@@ -105,7 +112,7 @@ export const getAllReviewsController = catchAsync(
 
     const filter: Record<string, unknown> = {}
     if (search) {
-      const rx = new RegExp(search, 'i')
+      const rx = new RegExp(escapeRegex(search), 'i')
       filter.$or = [{ studentName: rx }, { comment: rx }]
     }
 

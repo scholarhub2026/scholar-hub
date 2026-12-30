@@ -6,6 +6,7 @@ import Auth from '../models/Auth'
 import { encryptPassword } from '../helpers/Auth'
 import { generateReferralCode } from '../utils/referral'
 import { AUTH_CONSTANTS } from '../constants/Auth'
+import { escapeRegex } from '../utils/escapeRegex'
 
 const ROLES = Object.values(AUTH_CONSTANTS.ROLES)
 
@@ -22,7 +23,7 @@ export const getUsersController = catchAsync(
     const filter: Record<string, unknown> = {}
     if (role && ROLES.includes(String(role))) filter.role = role
     if (search) {
-      const rx = new RegExp(String(search), 'i')
+      const rx = new RegExp(escapeRegex(String(search)), 'i')
       filter.$or = [
         { firstName: rx },
         { lastName: rx },
@@ -103,6 +104,11 @@ export const createUserController = catchAsync(
       password: await encryptPassword(password),
       emailVerified: true, // admin-created accounts are pre-verified
       completed_profile: role !== AUTH_CONSTANTS.ROLES.TUTOR,
+      // Without these an admin-made mentor is in neither mentor list. They go
+      // public once they have filled in their profile.
+      ...(role === AUTH_CONSTANTS.ROLES.TUTOR
+        ? { admin_approve: true, is_first_login: true }
+        : {}),
       referralCode,
     })
 

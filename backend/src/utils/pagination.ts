@@ -16,11 +16,13 @@ export const paginate = async <T extends Document>(
   page: number = 1,
   limit: number = 10,
   populate?: PopulateType,
-  projection?: object // 👈 added projection argument here
+  projection?: object, // 👈 added projection argument here
+  // Always sort: skip/limit over an unordered result can repeat or miss rows.
+  sort: Record<string, 1 | -1> = { _id: 1 }
 ): Promise<PaginateResult<T>> => {
   const skip = (page - 1) * limit;
 
-  let query = model.find(filter, projection).skip(skip).limit(limit);
+  let query = model.find(filter, projection).sort(sort).skip(skip).limit(limit);
 
   if (populate) {
     const populateArray: PopulateOptions[] = (

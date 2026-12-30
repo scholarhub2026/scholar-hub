@@ -1,11 +1,18 @@
 import Booking from "../models/Booking";
 import { catchAsync } from "../utils/catchAsync";
 import { Request, Response } from 'express'
+import type { AuthedRequest } from '../middleware/auth'
+
+/** Only an admin, the booking's mentor or its student may see or change its logs. */
+const canAccess = (req: Request, booking: { mentorId?: unknown; studentId?: unknown }) => {
+  const user = (req as AuthedRequest).user
+  if (!user || user.role === 'ADMIN') return true // no user: requireAuth already decided
+  return [booking.mentorId, booking.studentId].some((id) => String(id) === user._id)
+}
+const FORBIDDEN = { success: false, message: 'This is not your booking.' }
 
 export const createBookingLog =catchAsync(async(req:Request,res:Response)=>{
 
-  console.log("Working");
-  
   const { bookingId } = req.params;
     const { date, startTime, endTime } = req.body;
 
@@ -18,6 +25,11 @@ export const createBookingLog =catchAsync(async(req:Request,res:Response)=>{
     const booking = await Booking.findById(bookingId);
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+
+    if (!canAccess(req, booking)) return res.status(403).json(FORBIDDEN);
+    if (endTime <= startTime) {
+      return res.status(400).json({ success: false, message: 'End time must be after the start time' });
     }
 
     // Push the new log entry
@@ -41,11 +53,13 @@ export const createBookingLog =catchAsync(async(req:Request,res:Response)=>{
 
 export const getBookingLogs =catchAsync(async(req:Request,res:Response)=>{
   const { bookingId } = req.params;
-    const booking = await Booking.findById(bookingId).select('bookingLogs');
+    const booking = await Booking.findById(bookingId).select('bookingLogs mentorId studentId');
 
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
+
+    if (!canAccess(req, booking)) return res.status(403).json(FORBIDDEN);
 
     res.status(200).json({
       success: true,
@@ -63,6 +77,8 @@ export const updateBookingLog =catchAsync(async(req:Request,res:Response)=>{
     if (!booking) {
       return res.status(404).json({ success: false, message: "Booking not found" });
     }
+
+    if (!canAccess(req, booking)) return res.status(403).json(FORBIDDEN);
 
     const log = booking.bookingLogs?.find((log) => log._id?.toString() === logId);
     if (!log) {

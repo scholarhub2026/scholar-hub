@@ -147,6 +147,7 @@ export const createMentor = catchAsync(async (req: Request, res: Response) => {
     email,
     phoneNumber: phone,
     firstName: text(req.body.firstName) || text(req.body.name),
+    location: text(req.body.place),
     message: text(req.body.message),
     role: 'TUTOR',
     password: await generatePass(),
@@ -236,8 +237,10 @@ export const getMentors = catchAsync(async (req: Request, res: Response) => {
 
   // Pending applications are for admins only; everyone else sees approved ones.
   const approved = !isAdmin || type === 'approve'
+  const filter = { role: 'TUTOR', admin_approve: approved }
+  const total = await AuthModal.countDocuments(filter)
   const mentors = await AuthModal.find(
-    { role: 'TUTOR', admin_approve: approved },
+    filter,
     isAdmin ? SECRET_MENTOR_FIELDS : PUBLIC_MENTOR_FIELDS
   )
     .populate({
@@ -248,6 +251,7 @@ export const getMentors = catchAsync(async (req: Request, res: Response) => {
       path: 'selected_class.subject.subject_id', // populate nested subject_id
       select: 'name', // only return subject name
     })
+    .sort({ _id: approved ? 1 : -1 }) // newest applications first
     .skip((page - 1) * limit)
     .limit(limit)
 
@@ -260,6 +264,10 @@ export const getMentors = catchAsync(async (req: Request, res: Response) => {
       approved ? 'Approved' : 'Unapproved'
     } mentor details fetched successfully`,
     data: mentors,
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
   })
 })
 
@@ -509,7 +517,9 @@ export const resendMentorCredentials = catchAsync(
 
     const pass = await generatePass()
     mentor.password = await encryptPassword(pass)
-    mentor.is_first_login = true
+    // "First login" hides a mentor from students until the profile is filled in,
+    // so a mentor who is already set up must stay visible after a password reset.
+    mentor.is_first_login = !mentor.completed_profile
     await mentor.save()
 
     let emailSent = false
