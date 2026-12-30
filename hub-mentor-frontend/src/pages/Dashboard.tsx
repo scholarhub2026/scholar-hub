@@ -1,9 +1,10 @@
-import { UserCog, Users, Inbox, Briefcase, ArrowRight } from "lucide-react";
+import { UserCog, Users, Inbox, GraduationCap, Briefcase, ArrowRight } from "lucide-react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { useGetInqueryQuery } from "@/api/form-query/get-inquery";
+import { useEnquiriesQuery } from "@/api/enquiry/enquiry-api";
 import { useGetMentorQuery } from "@/api/mentor/get-mentor";
 import { handleOpenModal } from "@/contexts/modal-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,20 +17,29 @@ const Dashboard = () => {
   const { user } = useAuth();
   const { data, isLoading, isSuccess, isError, error } = useGetInqueryQuery({ limit: 1000 });
   const { data: mentorData } = useGetMentorQuery({ type: "approve", limit: 1000 });
+  // Class enquiries (from a mentor's page) are separate from contact-form leads.
+  const { data: classEnquiries } = useEnquiriesQuery({ scope: "new", limit: 1 });
   const commingInquery = data?.data || [];
   const pending = commingInquery.filter((s) => s.status === "PENDING");
   const mentorCount = mentorData?.data?.length ?? 0;
 
   const stats = [
     {
-      label: "Pending Enquiries",
+      label: "New Class Enquiries",
+      value: classEnquiries?.counts?.new ?? 0,
+      icon: GraduationCap,
+      tint: "bg-emerald-50 text-emerald-600",
+      to: "/admin/enquiries",
+    },
+    {
+      label: "Pending Contact Leads",
       value: pending.length,
       icon: Inbox,
       tint: "bg-amber-50 text-amber-600",
       to: "/admin/inquery",
     },
     {
-      label: "Total Enquiries",
+      label: "Total Contact Leads",
       value: data?.total ?? commingInquery.length,
       icon: Users,
       tint: "bg-blue-50 text-blue-600",
@@ -53,7 +63,7 @@ const Dashboard = () => {
 
       <div className="grid grid-cols-1 gap-6">
         {/* Overview Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {stats.map(({ label, value, icon: Icon, tint, to }) => (
             <Card
               key={label}
@@ -84,7 +94,7 @@ const Dashboard = () => {
           <CardHeader className="border-b border-slate-100 py-4">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2.5 font-display text-lg">
-                Incoming Enquiries
+                Incoming Contact Leads
                 {pending.length > 0 && (
                   <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-red-500 px-1.5 text-xs font-semibold text-white">
                     {pending.length}
@@ -161,7 +171,7 @@ const Dashboard = () => {
             ) : (
               <div className="flex flex-col items-center gap-2 py-10 text-slate-400">
                 <Inbox className="h-8 w-8" />
-                <p className="text-sm">No pending enquiries.</p>
+                <p className="text-sm">No pending contact leads.</p>
               </div>
             )}
           </CardContent>

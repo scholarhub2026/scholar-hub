@@ -34,7 +34,7 @@ const InqueryPage = () => {
   return (
     <DashboardLayout userRole="admin">
       <PageHeader
-        title="Enquiries"
+        title="Contact leads"
         description="View and manage incoming student enquiries."
       />
 

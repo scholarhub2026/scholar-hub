@@ -25,8 +25,14 @@ describe("contact leads", () => {
   };
 
   it("counts every enquiry on the dashboard, not just the first page", async () => {
-    open("/admin", routes());
+    open("/admin", { ...routes(), "GET /enquiry": { enquiries: [], counts: { new: 0 } } });
     expect(await screen.findByText("42")).toBeVisible();
+  });
+
+  it("shows new class enquiries on the dashboard, linked to their page", async () => {
+    open("/admin", { ...routes(), "GET /enquiry": { enquiries: [enquiry], counts: { new: 7 } } });
+    expect(await screen.findByText("7")).toBeVisible();
+    expect(screen.getByRole("link", { name: "New Class Enquiries" })).toHaveAttribute("href", "/admin/enquiries");
   });
 
   it("starts from the current status and saves the new one", async () => {

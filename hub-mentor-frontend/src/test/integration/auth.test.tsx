@@ -6,6 +6,7 @@ import { ROLES, type Role } from "@/config/roles";
 
 const homes: Routes = {
   "GET /inquery-form": list(),
+  "GET /enquiry": { enquiries: [], counts: { new: 0 } },
   "GET /mentor": list(mentor),
   "GET /ads": { data: [] },
   "GET /referral/:id": { data: { rewardBalance: 0 } },
