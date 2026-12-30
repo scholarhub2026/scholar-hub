@@ -8,7 +8,6 @@ export const useVerifyEmailMutation = () =>
   useMutation({
     mutationFn: async ({ userId, otp }: { userId: string; otp: string }) =>
       (await axiosInstance.post(`/auth/verify/${userId}`, { otp })).data,
-    onSuccess: () => toast.success("Email verified. You can sign in now."),
     onError: (error: APIErrorResponse) =>
       toast.error(error.response?.data?.message || "Couldn't verify that code"),
   });

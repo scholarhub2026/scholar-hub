@@ -11,7 +11,7 @@ const loginFn = async (variables: { email: string; password: string }) => {
   return data;
 };
 
-export const useLoginMutation = () => {
+export const useLoginMutation = (successMessage = "Login successful") => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { login } = useAuth();
@@ -21,7 +21,7 @@ export const useLoginMutation = () => {
     onSuccess: (data) => {
       const { token, user } = data.data;
       const authedUser = login(token, user);
-      toast.success("Login successful");
+      toast.success(successMessage);
       navigate(postLoginPath(authedUser.role, params.get("next")));
     },
     onError: (error: APIErrorResponse) => {

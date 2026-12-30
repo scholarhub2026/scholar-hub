@@ -80,9 +80,11 @@ describe("sign up", () => {
   };
   const create = { "POST /auth/signin": reply(201, { data: { userId: "u1" } }) };
 
-  it("asks for the emailed code, then sends the user to sign in", async () => {
+  it("asks for the emailed code, then signs the user straight in", async () => {
     const user = await fill({
+      ...homes,
       ...create,
+      "POST /auth/login": { token: "new-token", user: { ...USERS.STUDENT, email: "new@test.local" } },
       "POST /auth/verify/:id": ({ body }) =>
         body.otp === "123456" ? { message: "ok" } : reply(400, { message: "That code is wrong or has expired" }),
     });
@@ -94,12 +96,28 @@ describe("sign up", () => {
     await user.click(screen.getByRole("button", { name: "Verify email" }));
     expect(await screen.findByText("That code is wrong or has expired")).toBeVisible();
     expect(path()).toBe("/signup");
+    expect(sent("POST /auth/login")).toHaveLength(0);
 
     await user.clear(code);
     await user.type(code, "123456");
     await user.click(screen.getByRole("button", { name: "Verify email" }));
-    await waitFor(() => expect(path()).toBe("/login"));
+    await waitFor(() => expect(path()).toBe("/app"));
     expect(sent("POST /auth/verify/:id")[1].path).toBe("/auth/verify/u1");
+    expect(sent("POST /auth/login")[0].body).toEqual({ email: "new@test.local", password: "Password123" });
+    expect(localStorage.getItem("token")).toBe("new-token");
+  });
+
+  it("falls back to the login page if the automatic sign-in fails", async () => {
+    const user = await fill({
+      ...create,
+      "POST /auth/verify/:id": { message: "ok" },
+      "POST /auth/login": reply(500, { message: "Try again" }),
+    });
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Create Account" }));
+    await user.type(await screen.findByLabelText("Verification code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Verify email" }));
+    await waitFor(() => expect(path()).toBe("/login"));
   });
 
   it("lets the user verify later", async () => {

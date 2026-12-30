@@ -12,17 +12,32 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useLoginMutation } from "@/api/auth/login";
 import { useVerifyEmailMutation } from "@/api/auth/verify-email";
 
-/** Shown right after sign-up: enter the 6-digit code from the email. */
-const VerifyEmailCard = ({ userId, email }: { userId: string; email: string }) => {
+type Props = { userId: string; email: string; password: string };
+
+/**
+ * Shown right after sign-up: enter the 6-digit code from the email. A correct code
+ * signs the user in with the password they just chose (kept in memory only).
+ */
+const VerifyEmailCard = ({ userId, email, password }: Props) => {
   const [otp, setOtp] = useState("");
   const navigate = useNavigate();
-  const { mutate, isPending } = useVerifyEmailMutation();
+  const verify = useVerifyEmailMutation();
+  const login = useLoginMutation("Email verified. Welcome to Scholar Hub!");
+  const isPending = verify.isPending || login.isPending;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    mutate({ userId, otp }, { onSuccess: () => navigate("/login") });
+    verify.mutate(
+      { userId, otp },
+      {
+        onSuccess: () =>
+          // The email is verified now, so if this fails they sign in by hand.
+          login.mutate({ email, password }, { onError: () => navigate("/login") }),
+      },
+    );
   };
 
   return (
@@ -60,6 +75,7 @@ const VerifyEmailCard = ({ userId, email }: { userId: string; email: string }) =
             type="button"
             variant="ghost"
             className="w-full"
+            disabled={isPending}
             onClick={() => navigate("/login")}
           >
             Skip for now

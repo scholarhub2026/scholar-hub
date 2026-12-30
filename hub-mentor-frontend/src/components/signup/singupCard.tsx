@@ -27,11 +27,19 @@ const SignUpCard = () => {
   const onSubmit = (data: TSignupFormValues) => {
     mutate(data, {
       onSuccess: (res) =>
-        setCreated({ userId: res.data?.data?.userId, email: data.email }),
+        setCreated({
+          userId: res.data?.data?.userId,
+          email: data.email,
+          password: data.password,
+        }),
     });
   };
   // Set once the account exists: the form is replaced by the email-code step.
-  const [created, setCreated] = useState<{ userId: string; email: string } | null>(null);
+  const [created, setCreated] = useState<{
+    userId: string;
+    email: string;
+    password: string;
+  } | null>(null);
 
   if (created) return <VerifyEmailCard {...created} />;
 
