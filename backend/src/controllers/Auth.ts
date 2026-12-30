@@ -99,11 +99,8 @@ export const signupController = catchAsync(async (req: Request, res: Response) =
     await sendMail(
       registerUser.email,
       "Your OTP Code from Scholar Hub",
-      "user",
-      {
-        email: registerUser.email,
-        pass:password,
-      }
+      "otp",
+      otp
     );
   } catch (error: any) {
     console.error("❌ Error sending verification email:", error.message);
@@ -111,9 +108,6 @@ export const signupController = catchAsync(async (req: Request, res: Response) =
 
   // ✅ Step 9: Generate JWT token
   const token = generateAccessToken({ _id: registerUser._id.toString() });
-
-  console.log(token);
-  
 
   // ✅ Step 10: Respond success
   return res.status(201).json({

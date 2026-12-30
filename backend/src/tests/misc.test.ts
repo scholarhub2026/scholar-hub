@@ -96,4 +96,13 @@ describe('Referral flow', () => {
     expect(res.status).toBe(200)
     expect(res.body.data.referralCode).toBeTruthy()
   })
+
+  it('hides one user’s referral details from another', async () => {
+    const student = await seedStudent()
+    const other = await seedStudent()
+    const admin = await seedAdmin()
+    const get = (token: string) => request(app).get(`/api/referral/${other.id}`).set('Authorization', token)
+    expect((await get(student.token)).status).toBe(403)
+    expect((await get(admin.token)).status).toBe(200)
+  })
 })

@@ -19,14 +19,14 @@ export type MailType =
   | 'settlementRecorded'
   | 'classEnquiry'
 
-export const sentMails: Array<{ to: string; subject: string; type: MailType }> = []
+export const sentMails: Array<{ to: string; subject: string; type: MailType; data: any }> = []
 
 export const sendMail = async (
   to: string,
   subject: string,
   type: MailType,
-  _data: any
+  data: any
 ) => {
-  sentMails.push({ to, subject, type })
+  sentMails.push({ to, subject, type, data })
   return { success: true }
 }

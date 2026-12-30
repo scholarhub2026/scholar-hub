@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../app'
 import Auth from '../models/Auth'
+import { sentMails } from './stubs/mailService'
 import { seedUser, seedStudent, bearer } from './helpers'
 import jwt from 'jsonwebtoken'
 
@@ -20,6 +21,33 @@ describe('Auth flow', () => {
       expect(res.status).toBe(201)
       expect(res.body?.data?.token).toBeTruthy()
       expect(res.body?.data?.role).toBe('STUDENT')
+    })
+
+    it('emails a working verification code and never the password', async () => {
+      const email = 'verify@test.com'
+      const res = await request(app).post('/api/auth/signin').send({
+        email, phoneNumber: '9990004444', firstName: 'New', lastName: 'User', password: 'Password123',
+      })
+      const mail = sentMails.find(m => m.to === email)
+      expect(mail?.type).toBe('otp')
+      expect(JSON.stringify(mail)).not.toContain('Password123')
+      const verify = await request(app)
+        .post(`/api/auth/verify/${res.body.data.userId}`)
+        .send({ otp: mail?.data })
+      expect(verify.status).toBe(201)
+    })
+
+    it('does not write the login token to the logs', async () => {
+      const log = vi.spyOn(console, 'log')
+      try {
+        const res = await request(app).post('/api/auth/signin').send({
+          email: 'nolog@test.com', phoneNumber: '9990005555', firstName: 'N', lastName: 'L', password: 'Password123',
+        })
+        expect(res.status).toBe(201)
+        expect(JSON.stringify(log.mock.calls)).not.toContain(res.body.data.token)
+      } finally {
+        log.mockRestore()
+      }
     })
 
     it('rejects a short password', async () => {
