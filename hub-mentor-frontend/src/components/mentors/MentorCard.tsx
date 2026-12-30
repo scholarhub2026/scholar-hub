@@ -18,7 +18,8 @@ export interface MentorProps {
   id: string;
   name: string;
   title: string;
-  subjects: string[];
+  /** The mentor's `selected_class` entries, with `class_id` populated. */
+  subjects: { class_id: { class: string } }[];
   rating: number;
   hourlyRate: number;
   image: string;

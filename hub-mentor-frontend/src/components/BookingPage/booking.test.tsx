@@ -10,28 +10,40 @@ const mentor = {
   ],
 };
 
+const subjects = [
+  { subjectId: "s1", name: "Maths", price: 300 },
+  { subjectId: "s2", name: "Physics", price: 200 },
+];
+
 const baseForm = {
-  selectedSyllabus: "",
-  selectedClass: null,
-  bookingType: "full",
-  selectedSubjects: [] as string[],
-  totalAmount: 500,
+  selectedSyllabus: "CBSE",
+  selectedClass: mentor.selected_class[0],
+  enquiryType: "",
+  selectedSubjects: [] as typeof subjects,
 };
 
-describe("Booking (step 1)", () => {
+const renderForm = (overrides: Partial<typeof baseForm> = {}) =>
+  render(<Booking mentor={mentor} formData={{ ...baseForm, ...overrides }} setFormData={vi.fn()} />);
+
+describe("Enquiry (step 1)", () => {
   it("renders the mentor's name and heading", () => {
-    render(<Booking mentor={mentor} formData={baseForm} setFormData={vi.fn()} />);
-    expect(screen.getByText("Book a session")).toBeInTheDocument();
+    renderForm();
+    expect(screen.getByText("Enquire about classes")).toBeInTheDocument();
     expect(screen.getByText(/Jane\s+Doe/)).toBeInTheDocument();
   });
 
-  it("shows the price total for a paid booking", () => {
-    render(<Booking mentor={mentor} formData={{ ...baseForm, totalAmount: 500 }} setFormData={vi.fn()} />);
+  it("shows no fee until an enquiry type is chosen", () => {
+    renderForm();
+    expect(screen.queryByText("Indicative fee")).not.toBeInTheDocument();
+  });
+
+  it("totals the selected subjects for a subject-wise enquiry", () => {
+    renderForm({ enquiryType: "subject-wise", selectedSubjects: subjects });
     expect(screen.getByText("₹500")).toBeInTheDocument();
   });
 
-  it('shows "Free" instead of ₹0 when the total is zero', () => {
-    render(<Booking mentor={mentor} formData={{ ...baseForm, totalAmount: 0 }} setFormData={vi.fn()} />);
+  it('shows "Free" instead of ₹0 for a demo class', () => {
+    renderForm({ enquiryType: "demo" });
     expect(screen.getByText("Free")).toBeInTheDocument();
     expect(screen.queryByText("₹0")).not.toBeInTheDocument();
   });

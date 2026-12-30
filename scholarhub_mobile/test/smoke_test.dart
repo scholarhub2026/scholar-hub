@@ -3,7 +3,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:scholarhub/core/di/service_locator.dart';
 import 'package:scholarhub/core/theme/app_theme.dart';
 import 'package:scholarhub/data/models/booking_draft.dart';
 import 'package:scholarhub/data/models/mentor.dart';
@@ -100,9 +102,12 @@ void _expectNoLayoutError(WidgetTester tester) {
 }
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     // Don't hit the network for fonts in tests; use bundled fallbacks.
     GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
+    // Same registrations as main(): cubits resolve their services from here.
+    await setupServiceLocator();
   });
 
   testWidgets('SplashScreen renders without layout errors', (tester) async {
@@ -194,6 +199,8 @@ void main() {
 
   testWidgets('SubjectsScreen renders without layout errors', (tester) async {
     await _pump(tester, const SubjectsScreen());
+    // The grid fades in once loading ends; let its staggered delays run out.
+    await tester.pump(const Duration(seconds: 2));
     _expectNoLayoutError(tester);
   });
 
